@@ -1,0 +1,49 @@
+# F-001 飞行不卡死：进 FLY 状态时必须真的在动。
+#
+# 根因2：airHoverTicks = Math.max(airHoverTicks, 20) - 1 这个写法一旦低于 20 就被拉回 20，
+# 永远降不到 0。退出条件又只认「目标落地」，所以目标在空中时怪物永久悬停、既不寻路也不飞。
+# 另外 flightCooldown(160) > airHoverTicks(120)，会飞一半没气掉下来。
+#
+# 这张卡把怪物抬到空中、目标在 16 格外，用**全程累计事实**钉死：
+#   1. 空中必须真的位移过（ever_moved）—— 修复前是永久悬停，ever_moved=false
+#   2. 水平速度峰值必须 > 0
+id: F-001
+name: 飞行 — 空中不许原地悬停卡死
+tags: [flight, regression]
+
+setup:
+  commands:
+    - "time set 6000"
+    - "weather clear"
+    - "gamerule doDaylightCycle false"
+    - "gamerule doMobSpawning false"
+
+actions:
+  - {wait: {ticks: 20}}
+  # 16 格外生成，让 brain 进入 FLY（dist > 10）
+  - {spawn: {entity: goku, dist: 16, ai: true}}
+  - {wait: {ticks: 20}}
+  # 抬到空中 6 格，制造"人在空中、目标在远处"的最坏情况
+  - {teleport: {dy: 6}}
+  - {wait: {ticks: 10}}
+  - {probe: {as: airborne}}
+  - {screenshot: {name: f001-airborne}}
+  - {wait: {ticks: 60}}
+  - {probe: {as: later}}
+  - {screenshot: {name: f001-later}}
+
+assert:
+  # 抬空后确实在空中
+  - {from: airborne, path: mob.on_ground, op: eq, value: false}
+  - {from: airborne, path: mob.has_target, op: eq, value: true}
+  # 关键回归：全程必须有位移（永久悬停时 total_distance 恒 0）
+  # 注意：飞行走 super.moveEntity()，不写 motionX/motionZ，
+  #      所以必须看位置差（total_distance / max_step_h），不能看 speed_h / max_speed_h。
+  - {from: later, path: cumulative.ever_moved, op: eq, value: true}
+  - {from: later, path: cumulative.total_distance, op: gt, value: 0}
+  - {from: later, path: cumulative.max_step_h, op: gt, value: 0}
+  # 怪物不能死
+  - {from: later, path: mob.dead, op: eq, value: false}
+
+cleanup:
+  - {cleanup: {}}

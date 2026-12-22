@@ -1,0 +1,48 @@
+# H-001 近战伤害：贴脸必须真的结算伤害，且用统一的近战阈值。
+#
+# 背景：meleeStrike() 原来硬编码 dist > 2.0D，而 brain/meleeStance/attackEntityAsMob
+# 已经统一到 MELEE_ENTER_DISTANCE=2.2 —— 于是 2.0~2.2 之间会出现
+# 「已经进入近战姿态、却因为技能判定够不着而不结算伤害」。
+# 修复后统一用常量。
+#
+# 这张卡把怪物放在 3 格（贴脸），钉死：
+#   1. 玩家必须真的掉血（伤害真的结算了，不是只播动画）
+#   2. 掉血次数 > 0（能连续出拳，不是一次就哑火）
+#   3. 近战状态必须持续
+id: H-001
+name: 近战伤害 — 贴脸必须真的结算伤害
+tags: [melee, damage, regression]
+
+setup:
+  commands:
+    - "time set 6000"
+    - "weather clear"
+    - "gamerule doDaylightCycle false"
+    - "gamerule doMobSpawning false"
+
+actions:
+  - {wait: {ticks: 20}}
+  # 3 格：贴脸，直接进近战
+  - {spawn: {entity: goku, dist: 3, ai: true}}
+  - {wait: {ticks: 30}}
+  - {probe: {as: t30}}
+  - {screenshot: {name: h001-t30}}
+  - {wait: {ticks: 60}}
+  - {probe: {as: t90}}
+  - {wait: {ticks: 60}}
+  - {probe: {as: t150}}
+  - {screenshot: {name: h001-t150}}
+
+assert:
+  - {from: t30, path: mob.has_target, op: eq, value: true}
+  # 关键回归 1：必须进入近战状态
+  - {from: t150, path: cumulative.melee_ticks, op: gt, value: 0}
+  # 关键回归 2：伤害必须真的结算（不是只播动画）
+  - {from: t150, path: cumulative.ever_damaged_player, op: eq, value: true}
+  - {from: t150, path: cumulative.player_hp_lost, op: gt, value: 0}
+  # 关键回归 3：能连续出拳（不是一次就哑火）
+  - {from: t150, path: cumulative.hit_events, op: gte, value: 2}
+  - {from: t150, path: mob.dead, op: eq, value: false}
+
+cleanup:
+  - {cleanup: {}}

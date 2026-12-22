@@ -1,0 +1,17 @@
+// DragonBlockEntities - a GeckoLib based Dragon Ball mob mod for Minecraft 1.7.10
+// Requires: Dragon Block C (JinRyuu), JRMCore, JBRA-Client, GeckoLib-Unofficial(1.7.10)
+// Optional: CustomNPC+ (model/animation integration), npcgecko (NPC GeckoLib support)
+plugins {
+    id("com.gtnewhorizons.gtnhconvention")
+}
+
+version = "0.2.0-public.83"
+project.ext.set("modVersion", version.toString())
+
+
+sourceSets.main.resources.srcDir('models/resources')
+tasks.named('processResources') {
+    from('LICENSE') { into 'META-INF' }
+    from('models/LICENSE') { into 'META-INF'; rename { 'LICENSE-models' } }
+    from('NOTICE.md') { into 'META-INF' }
+}

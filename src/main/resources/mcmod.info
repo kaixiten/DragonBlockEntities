@@ -1,0 +1,21 @@
+{
+	"modListVersion": 2,
+	"modList": [{
+		"modid": "${modId}",
+		"name": "${modName}",
+		"description": "Dragon Ball mobs with GeckoLib animations and skills. Requires Dragon Block C and GeckoLib.",
+		"version": "${modVersion}",
+		"mcversion": "${minecraftVersion}",
+		"url": "https://github.com/kaixiten/DragonBlockEntities",
+		"updateUrl": "",
+		"authorList": ["kaixi"],
+		"credits": "Mob content renovated from Ninjin Entities by Hedaox (GPL-3).",
+		"logoFile": "",
+		"screenshots": [],
+		"parent": "",
+		"requiredMods": [],
+		"dependencies": [],
+		"dependants": [],
+		"useDependencyInformation": false
+	}]
+}

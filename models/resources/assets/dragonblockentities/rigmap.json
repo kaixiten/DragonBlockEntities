@@ -1,0 +1,3796 @@
+{
+ "models": [
+  {
+   "key": "android17",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "android18",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "baby",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "beast_gohan",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "black_rose",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "bojack",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "bojacksuper",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "broly",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "cell",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "daima_goku",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "daima_vegeta",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "frieza",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "gas",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "gas_2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "goku",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "goku_blue",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "goku_god",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "goku_sign",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "goku_ssj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "goku_ssj2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "goku_ssj3",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "goku_ui",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "gomah",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "granolah",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "granolah_3",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "granolah_long",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "gt_gogeta_ssj4",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "gt_goku_ssj4",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "gt_vegeta_ssj4",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "kidbuu",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "krillin",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "majin_duu",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "majin_kuu",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "moro",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "moro_old",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "moro_young",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "nappa",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "omega",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "piccolo",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "raditz",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "super17",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "tamagami_1",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "tamagami_2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "tamagami_3",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "teen_gohan",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "tien",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "trunks",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "ultimate_gohan",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "vegeta",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "vegeta_blue",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "vegeta_ego",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "vegeta_evolved",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "vegeta_ssj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "yamcha",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gohankid1",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gohankid2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gohankid3",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_futuregohan2ssj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gtgohan2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gtgohanssj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gtgohan",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_xenogohan",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_xenogohanssj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_xenogohanssj2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_xenogohanssj3",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_xenogohanssj4",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gohanultimatexeno",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_xenogohan2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gohanssj4",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gohanhighschool",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gohanssjhighschool",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_futuregohan",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_trunksarmorssjg2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_trunksfutursuper",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_trunksfutursuperssj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_trunksfutursuperssj2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_trunksfutursuperssjg3",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_trunksfutursuperssjrage",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gokukid1",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gokukid2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_goku1",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_goku2kaioken",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gokuarmor",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gokuarmorssj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gokunoweight",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gokuyardrat",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gokuyardratssj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gtgoku",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gtgokuchild",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gtgokussj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gtgokudssjchil",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gtgokussj2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gtgokussj2child",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gtgokussj3",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gtgokussj3child",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gokusuper",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gokusuperssj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gokusuperssjb",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gokussjbk",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gokussj5",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_daimagoku",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_daimagokussj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_daimagokussj2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_daimagokussj3",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_xenogoku",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_xenogokussj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_xenogokussj2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_xenogokussj3",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_xenogokussj4",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_xenogoku2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_xenogoku2ssj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_xenogoku2ssj2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_xenogoku2ssj3",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_bzgokussj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_vegeta0",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_vegeta0damaged",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_vegeta2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_vegeta2ssj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_vegeta2ssj2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_vegeta3",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_vegetamajin",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gtvegeta",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gtvegetassj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gtvegeta2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gtvegeta2ssj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gtvegeta2ssj2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gtvegetassj2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_vegetasuper",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_vegetasuperssj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_vegetasuperssjb",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_vegetassjg",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_daimavegeta",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_daimavegetassj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_daimavegetassj2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_daimavegetassj3",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_daimavegetassj4",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_xenovegeta",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_xenovegetassj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_xenovegetassj2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_xenovegetassj3",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_xenovegetassj4",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_xenovegeta2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_xenovegeta2ssj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_xenovegeta2ssj2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_xenovegeta2ssj3",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gogeta",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gogetassj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gogetassjb",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gogetassj2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gogetassj3",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gogetaui",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gogetauw",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_brolyzssj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_brolyzbase",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_brolyzlssj3",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_piccoloinjury",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_piccolo2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_piccolo3",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_piccolo4",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_piccolo5",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_glnl2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_jiasichild",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_arbee",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_abo",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_aka",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_amond",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_ebifurya",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_angol",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_angila",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_bdk",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_bdkssj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_bdkssj4",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_bdkssj3",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_bdkssjb",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_bdkssjb3",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_beibi",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_beibi2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_vegetossjb",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_xenovegeto",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_xenovegetossj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_vegetossj2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_vegetossj3",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_vegetoui",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_vegetouw",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_mrpopo",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_budo",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_turles1",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_turles2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_turles3",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_daiz",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_xicor",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_xicorssj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_cyclopianguard",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_wings",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_2stars",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_fu",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_freeza5damaged",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_freeza6damaged",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_hsfls",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [
+    "tail1",
+    "tail2"
+   ],
+   "minY": 0
+  },
+  {
+   "key": "legacy_zsfls",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [
+    "tail1",
+    "tail2"
+   ],
+   "minY": 0
+  },
+  {
+   "key": "legacy_kogusuper",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gomahthirdeyegigantic",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_cooler",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_coolerfifthform",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_coolermetal",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_goldcooler",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_hjgl",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_goldcoolermetal",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_goldcoolermetalfifthform",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_zsgl",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_blockgohan",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gokublackr",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gokublackssj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_blockgoku",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_blockgokussjr",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_blockgokussjr3",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_hoi",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_ginyugoku",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_kishime",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gamma1",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gamma2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_kibito",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_kaioshin",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_kaioshinchild",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_ginger",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_goldoozaru",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_kado",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_cacao",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_kettle",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_kanba",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_kanbassj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_kanbassj2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_kanbassj3",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_kanbassjoozaru",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_lakasei",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_oldkaioshin",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_ledgic",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_rasin",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_hetilierde",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_lierde",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_recoomedamaged",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_6stars",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_lude",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_ludefullpower",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_medamatcha",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_misokatsun",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_majinbuuvegeto",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_majinduu2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_majinsoldier1",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_majinsoldier2",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_monaka",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_moah",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_nail",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_nicky",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_paragussoldier",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_pikkon",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_pilina",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_7starspan",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_7starstrue",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_qed",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [
+    "tail1",
+    "tail2"
+   ],
+   "minY": 0
+  },
+  {
+   "key": "legacy_android13",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_saonel",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_3stars",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_hjcell",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_cellmax",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_cellperfectmax",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_sansho",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_slugold",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_spopovich",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_skud",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_4stars",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_4starsfullpower",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_goten",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gotenssj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gtgoten",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gtgotenssj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_tupper",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_vewon",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_5stars",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_5starsfullpower",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gotenks",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gotenksssj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_gotenksssj3",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_yamcha1",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_yamcha3",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_yamu",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_zoire",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_zeeun",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "legacy_jiku",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "bardock_xv",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  },
+  {
+   "key": "bardock_xv_ssj",
+   "roles": {
+    "head": "head",
+    "body": "body",
+    "arm_r": "right_arm",
+    "arm_l": "left_arm",
+    "leg_r": "right_leg",
+    "leg_l": "left_leg"
+   },
+   "tail": [],
+   "minY": 0
+  }
+ ]
+}

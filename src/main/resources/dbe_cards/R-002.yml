@@ -1,0 +1,43 @@
+# R-002 远程技能：远距离必须真的蓄力并发射。
+#
+# 根因4 的另一半：修复前 decide() 的 rangedCooldown 门槛是 dist>3.0，
+# 而气功 minRange 是 3~3.5 —— 刚进射程的气功会被一起挡掉。
+# 修复后门槛抬到 5.0，技能池不再按距离一刀切。
+#
+# 这张卡在 20 格外验证：必须真的开始蓄力（ever_cast）并放出弹幕（ever_fired）。
+id: R-002
+name: 远程 — 20 格外必须真的蓄力并发射
+tags: [ranged, regression]
+
+setup:
+  commands:
+    - "time set 6000"
+    - "weather clear"
+    - "gamerule doDaylightCycle false"
+    - "gamerule doMobSpawning false"
+
+actions:
+  - {wait: {ticks: 20}}
+  # 20 格外：远超近战范围，远程技能是唯一选择
+  - {spawn: {entity: goku, dist: 20, ai: true}}
+  - {wait: {ticks: 30}}
+  - {probe: {as: t30}}
+  # 蓄力 37~40 tick + 发射，给足窗口
+  - {wait: {ticks: 90}}
+  - {probe: {as: t120}}
+  - {screenshot: {name: r002-t120}}
+  - {wait: {ticks: 120}}
+  - {probe: {as: t240}}
+  - {screenshot: {name: r002-t240}}
+
+assert:
+  - {from: t30, path: mob.has_target, op: eq, value: true}
+  # 关键回归 1：远距离必须真的开始过蓄力
+  - {from: t240, path: cumulative.ever_cast, op: eq, value: true}
+  - {from: t240, path: cumulative.cast_ticks, op: gt, value: 0}
+  # 关键回归 2：必须真的放出过弹幕
+  - {from: t240, path: cumulative.ever_fired, op: eq, value: true}
+  - {from: t240, path: mob.dead, op: eq, value: false}
+
+cleanup:
+  - {cleanup: {}}

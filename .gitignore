@@ -1,0 +1,15 @@
+**/.gradle/
+**/build/
+**/lib/
+**/out/
+**/run/
+**/gtnhShared/
+**/.idea/
+**/.vscode/
+*.log
+*.iml
+*.class
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+.env*
+local.properties

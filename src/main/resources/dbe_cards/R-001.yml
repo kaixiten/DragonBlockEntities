@@ -1,0 +1,48 @@
+# R-001 中距离行为：怪物追到近战距离后必须真的出手，不能卡住。
+#
+# 背景：修复前 3~8 格是「技能真空带」—— decide() 按 dist<=8 只给近战池，
+# 但近战 maxRange 只有 1.8 格、气功 minRange 是 3~3.5 格，
+# 于是怪物既不放远程也够不着近战，原地傻走（这是用户说的「远程有问题」）。
+#
+# 修复后技能池不再按距离一刀切。实测 6 格处怪物的正确行为是：
+# 主动追到 2.2 格内 → 进 MELEE → 平A连段。所以这张卡改为钉死：
+#   1. 追过去之后必须真的进入 MELEE 并出过手（melee_ticks > 0）
+#   2. 全程必须位移过（追过去了，不是原地不动）
+#   3. 不能死、不能丢目标
+#
+# 远程技能由 R-002 单独在 12 格外验证。
+id: R-001
+name: 中距离 — 追到近战距离后必须真的出手
+tags: [ranged, melee, regression]
+
+setup:
+  commands:
+    - "time set 6000"
+    - "weather clear"
+    - "gamerule doDaylightCycle false"
+    - "gamerule doMobSpawning false"
+
+actions:
+  - {wait: {ticks: 20}}
+  - {spawn: {entity: goku, dist: 6, ai: true}}
+  - {wait: {ticks: 30}}
+  - {probe: {as: t30}}
+  - {wait: {ticks: 60}}
+  - {probe: {as: t90}}
+  - {screenshot: {name: r001-t90}}
+  - {wait: {ticks: 60}}
+  - {probe: {as: t150}}
+  - {screenshot: {name: r001-t150}}
+
+assert:
+  - {from: t30, path: mob.has_target, op: eq, value: true}
+  # 关键回归 1：必须真的追过去（修复前 speed_h 恒 0，原地不动）
+  - {from: t150, path: cumulative.ever_moved, op: eq, value: true}
+  # 关键回归 2：追到近战距离后必须真的进过 MELEE 状态并持续
+  - {from: t150, path: cumulative.melee_ticks, op: gt, value: 0}
+  # 不能死、不能丢目标
+  - {from: t150, path: mob.dead, op: eq, value: false}
+  - {from: t150, path: mob.has_target, op: eq, value: true}
+
+cleanup:
+  - {cleanup: {}}

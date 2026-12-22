@@ -1,0 +1,461 @@
+{
+  "combat.tap": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:game.neutral.hurt",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.tap_hook": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:game.neutral.hurt",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.tap_turn": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:game.neutral.hurt",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.jab": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:game.neutral.hurt",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.hook": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:game.neutral.hurt",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.roundhouse": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:game.neutral.hurt",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.heavy": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:random.explode",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.launch": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:random.explode",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.rear": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:game.neutral.hurt",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.swing": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:random.bow",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.guard": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:random.anvil_land",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.break": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:random.explode",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.crash": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:random.explode",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.blink": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:mob.endermen.portal",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.dash": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:random.bow",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.flight": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:random.bow",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.land": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:game.neutral.hurt.fall.small",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.barrage_charge": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:portal.trigger",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.barrage_fire": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:ghast.fireball",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.kame_charge": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:portal.trigger",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.kame_fire": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:ghast.fireball",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.bigbang_charge": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:portal.trigger",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.bigbang_fire": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:ghast.fireball",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.disc_charge": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:portal.trigger",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.disc_fire": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:ghast.fireball",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.cannon_charge": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:portal.trigger",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.cannon_fire": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:ghast.fireball",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.galick_charge": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:portal.trigger",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.galick_fire": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:ghast.fireball",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.flash_charge": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:portal.trigger",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.flash_fire": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:ghast.fireball",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.masenko_charge": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:portal.trigger",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.masenko_fire": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:ghast.fireball",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.spirit_charge": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:portal.trigger",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.spirit_fire": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:ghast.fireball",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.burning_charge": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:portal.trigger",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.burning_fire": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:ghast.fireball",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.deathball_charge": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:portal.trigger",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.deathball_fire": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:ghast.fireball",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.kikoho_charge": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:portal.trigger",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.kikoho_fire": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:ghast.fireball",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.wave_charge": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:portal.trigger",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.wave_fire": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:ghast.fireball",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.ball_charge": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:portal.trigger",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.ball_fire": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:ghast.fireball",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.power_charge": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:portal.trigger",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.power_fire": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:ghast.fireball",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.laser_charge": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:portal.trigger",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.laser_fire": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:ghast.fireball",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.snap_charge": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:portal.trigger",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.snap_fire": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:ghast.fireball",
+        "type": "event"
+      }
+    ]
+  }
+}
