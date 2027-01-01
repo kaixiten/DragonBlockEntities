@@ -17,6 +17,10 @@ final class KiSpiritBombFx {
     private KiSpiritBombFx() {}
 
     static void draw(float radius, float age, float light) {
+        draw(radius,age,light,null);
+    }
+
+    static void draw(float radius,float age,float light,KiContraction pull) {
         if (radius <= 0.01F) return;
         float breathe = 1.0F + 0.012F * (float) Math.sin(age * 0.17F);
         float r = radius * breathe;
@@ -29,20 +33,20 @@ final class KiSpiritBombFx {
         // Broad cyan halo (additive). Starts at the orb edge and fades to zero
         // well outside it; generated geometry has no texture/square plateau.
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
-        drawHalo(r, light);
+        drawHalo(r, light,pull);
 
         // The core and shell occlude any motes and terrain behind the sphere.
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        drawBody(r, age);
+        drawBody(r, age,pull);
 
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
-        drawRim(r, age, light);
+        drawRim(r, age, light,pull);
 
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
         GL11.glPopMatrix();
     }
 
-    private static void drawBody(float r, float age) {
+    private static void drawBody(float r, float age,KiContraction pull) {
         // Radial stops. The final stop is beyond the disc edge so the edge
         // anti-aliases to transparent instead of ending as a hard polygon.
         float[] fs = {0.0F, 0.10F, 0.22F, 0.33F, 0.44F, 0.55F, 0.66F, 0.76F,
@@ -54,14 +58,14 @@ final class KiSpiritBombFx {
             GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
             for (int i = 0; i <= SEG; i++) {
                 float a = TAU * i / SEG;
-                bodyVertex(r, a, f0, age);
-                bodyVertex(r, a, f1, age);
+                bodyVertex(r, a, f0, age,pull);
+                bodyVertex(r, a, f1, age,pull);
             }
             GL11.glEnd();
         }
     }
 
-    private static void bodyVertex(float r, float a, float f, float age) {
+    private static void bodyVertex(float r, float a, float f, float age,KiContraction pull) {
         // Three clear layers from the Dragon Ball Super reference:
         // (1) large pure-white core out to about 0.45R,
         // (2) a broad bright cyan/turquoise shell,
@@ -81,50 +85,56 @@ final class KiSpiritBombFx {
         rr = lerp(rr, 0.92F, rim * 0.92F);
         gg = lerp(gg, 1.0F, rim * 0.92F);
         GL11.glColor4f(rr, gg, bb, f <= 1 ? 1 : 0);
-        GL11.glVertex3f((float) Math.cos(a) * r * f, (float) Math.sin(a) * r * f, 0.0F);
+        float x=(float)Math.cos(a)*r*f, y=(float)Math.sin(a)*r*f;
+        if(pull==null) GL11.glVertex3f(x,y,0);
+        else pull.emit(x,y,0);
     }
 
-    private static void drawHalo(float r, float alpha) {
+    private static void drawHalo(float r, float alpha,KiContraction pull) {
         float[] fs = {1.0F, 1.04F, 1.10F, 1.18F, 1.30F, 1.45F, 1.65F, 1.90F, 2.20F, 2.55F};
         for (int b = 0; b < fs.length - 1; b++) {
             float f0 = fs[b], f1 = fs[b + 1];
             GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
             for (int i = 0; i <= SEG; i++) {
                 float a = TAU * i / SEG;
-                haloVertex(r, a, f0, alpha);
-                haloVertex(r, a, f1, alpha);
+                haloVertex(r, a, f0, alpha,pull);
+                haloVertex(r, a, f1, alpha,pull);
             }
             GL11.glEnd();
         }
     }
 
-    private static void haloVertex(float r, float a, float f, float alpha) {
+    private static void haloVertex(float r, float a, float f, float alpha,KiContraction pull) {
         float t = 1.0F - smooth(1.0F, 2.55F, f);
         float aa = 0.29F * alpha * t * t;
         GL11.glColor4f(0.25F, 0.70F, 1.0F, aa);
-        GL11.glVertex3f((float) Math.cos(a) * r * f, (float) Math.sin(a) * r * f, 0.0F);
+        float x=(float)Math.cos(a)*r*f, y=(float)Math.sin(a)*r*f;
+        if(pull==null) GL11.glVertex3f(x,y,0);
+        else pull.emit(x,y,0);
     }
 
-    private static void drawRim(float r, float age, float alpha) {
+    private static void drawRim(float r, float age, float alpha,KiContraction pull) {
         float[] fs = {0.88F, 0.90F, 0.925F, 0.95F, 0.97F, 0.99F, 1.005F};
         for (int b = 0; b < fs.length - 1; b++) {
             float f0 = fs[b], f1 = fs[b + 1];
             GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
             for (int i = 0; i <= SEG; i++) {
                 float a = TAU * i / SEG;
-                rimVertex(r, a, f0, age, alpha);
-                rimVertex(r, a, f1, age, alpha);
+                rimVertex(r, a, f0, age, alpha,pull);
+                rimVertex(r, a, f1, age, alpha,pull);
             }
             GL11.glEnd();
         }
     }
 
-    private static void rimVertex(float r, float a, float f, float age, float alpha) {
+    private static void rimVertex(float r, float a, float f, float age, float alpha,KiContraction pull) {
         float band = smooth(0.88F, 0.945F, f) * (1.0F - smooth(0.965F, 1.005F, f));
         float shimmer = 0.90F + 0.10F * (float) Math.sin(a * 5.0F + age * 0.45F);
         float aa = 0.42F * band * shimmer * alpha;
         GL11.glColor4f(0.86F, 0.98F, 1.0F, aa);
-        GL11.glVertex3f((float) Math.cos(a) * r * f, (float) Math.sin(a) * r * f, 0.0F);
+        float x=(float)Math.cos(a)*r*f, y=(float)Math.sin(a)*r*f;
+        if(pull==null) GL11.glVertex3f(x,y,0);
+        else pull.emit(x,y,0);
     }
 
     private static float smooth(float e0, float e1, float x) {

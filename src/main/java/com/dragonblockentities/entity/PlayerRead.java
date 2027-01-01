@@ -14,6 +14,7 @@ final class PlayerRead {
     private int nextSample, reactAt, pressureUntil, nextPressure, nextAdjustment;
     private int nextBlock, lastSeen = -1, moving, retreating, lowStamina, chargedUntil, pressInsideUntil;
     private boolean usingBody;
+    private int lastParry = -100, clinchUntil;
     private double approach, separation;
     private double x, y, z, vx, vy, vz, closing;
 
@@ -22,8 +23,9 @@ final class PlayerRead {
     // Two separate exchanges within eight seconds, not two frames of one dodge.
     private static final class Habit {
         int last = -1000, until;
-        void record(int now) {
-            if (now - last < 8) return;
+        void record(int now) { record(now, 8); }
+        void record(int now, int interval) {
+            if (now - last < interval) return;
             if (now - last <= 160) until = now + 140;
             last = now;
         }
@@ -69,11 +71,31 @@ final class PlayerRead {
 
     private void lostSight() {
         lastSeen = -1;
+        clearParries();
         moving = retreating = lowStamina = chargedUntil = pressInsideUntil = 0;
         recovery = Recovery.NONE;
         nextSample = reactAt = pressureUntil = 0;
         vx = vy = vz = closing = approach = separation = 0;
         health.reset(); ki.reset(); stamina.reset();
+    }
+
+    // PlayerCombat's empty-hand guard is independent of DBC's blocking
+    // flag. Learn from paid blocks, never from a queued input or immunity.
+    void parried(EntityPlayer p) {
+        if (p != mob.getAttackTarget() || mob.getProfile().role.ordinary()) return;
+        int now = mob.ticksExisted;
+        if (now - lastParry < 8) return;
+        if (now - lastParry <= 64) clinchUntil = now + 32;
+        lastParry = now;
+    }
+
+    void clearParries() {
+        lastParry = -100;
+        clinchUntil = 0;
+    }
+
+    boolean expectsGuard() {
+        return mob.ticksExisted < clinchUntil && canAdjust();
     }
 
     static boolean blocking(EntityPlayer p) {
@@ -84,7 +106,7 @@ final class PlayerRead {
 
     void observe(EntityPlayer p, boolean visible, double distance) {
         int now = mob.ticksExisted;
-        if (!visible || distance > 32 || mob.isAiFrozenForTest()) {
+        if (!visible || distance > 32) {
             if (lastSeen >= 0) lostSight();
             return;
         }
@@ -192,9 +214,12 @@ final class PlayerRead {
         double len = Math.hypot(axisX, axisZ);
         if (len < .1) return;
         double dx = p.posX - mob.posX, dz = p.posZ - mob.posZ;
-        if (p.posY - initialY > .55) up.record(now);
-        else if (Math.abs(axisX*dz - axisZ*dx) > len*.52) side.record(now);
-        else if ((dx*axisX + dz*axisZ) / len > 2.2) back.record(now);
+        // Only completed swings reach this path. Two real fighter jabs may
+        // miss seven ticks apart, sooner than repeated guard/beam samples.
+        int interval = Math.min(8, MeleeTiming.forMove(mob.currentModelKey(), mob.getCurrentAction()).interval);
+        if (p.posY - initialY > .55) up.record(now, interval);
+        else if (Math.abs(axisX*dz - axisZ*dx) > len*.52) side.record(now, interval);
+        else if ((dx*axisX + dz*axisZ) / len > 2.2) back.record(now, interval);
     }
 
     void interrupted() { interrupt.record(mob.ticksExisted); }

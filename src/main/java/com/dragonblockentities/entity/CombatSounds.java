@@ -11,17 +11,38 @@ final class CombatSounds {
     static final String LAND = ROOT + "land";
     private CombatSounds() {}
 
+    static void exchangeSwing(EntityLivingBase body, EntityLivingBase player, boolean kick) {
+        body.worldObj.playSoundEffect((body.posX + player.posX) * .5, body.posY + body.height * .7,
+                (body.posZ + player.posZ) * .5, ROOT + "swing", kick ? .30F : .15F, kick ? .9F : 1.26F);
+    }
+
+    // No damage is dealt on these frames, so neither side gets a JRMCore punch.
+    // Send one sound from the same point as each flash, also for NPC+ hosts.
+    static void exchangeContact(DbeKiImpact flash, ExchangeBeat hit, boolean left) {
+        float pitch = (hit.accent ? .89F : hit.height < .7 ? 1.02F : 1.13F) + (left ? .047F : -.047F);
+        flash.worldObj.playSoundEffect(flash.posX, flash.posY, flash.posZ, ROOT + hit.sound,
+                hit.accent ? .89F : .60F, pitch);
+    }
+
+    static void dodge(DbeMobEntity mob) {
+        // Choose once on the server, independently of the NPC's combat rolls.
+        java.util.concurrent.ThreadLocalRandom random = java.util.concurrent.ThreadLocalRandom.current();
+        int variant = random.nextInt(1, 4);
+        float pitch = .9F / (.9F + .6F * random.nextFloat());
+        mob.playSound("jinryuudragonbc:DBC4.dodge" + variant, .5F, pitch);
+    }
+
     static void fire(DbeMobEntity mob, Skill skill) {
         // No cooldown here: the volley pays for one cast but has one sound per spawned shot.
         float gain = skill.shots > 1 ? .32F : skill == SkillRegistry.QUICK_SHOT ? .38F : .78F;
-        mob.playSound(skill.kiCue(mob.getProfile().modelKey, false), gain, 1F);
+        mob.playSound(skill.kiCue(mob.getProfile().registryName, false), gain, 1F);
     }
 
     static void swing(DbeMobEntity mob, boolean lead) {
         String move = mob.getCurrentAction();
-        boolean wide = !lead && (move != null && move.endsWith("_kick") || "pair_launch".equals(move)
-                || "pair_roundhouse".equals(move) || "low_sweep".equals(move) || "air_hammer".equals(move));
-        mob.playSound(ROOT + "swing", lead ? .20F : wide ? .40F : .29F,
+        boolean wide = !lead && (move != null && move.endsWith("_kick") || FighterCombo.finisher(move)
+                || FighterCombo.kick(move) || "low_sweep".equals(move) || "air_hammer".equals(move));
+        mob.playSound(ROOT + "swing", "kaioken_attack".equals(move) ? .16F : lead ? .20F : wide ? .40F : .29F,
                 lead ? 1.22F : wide ? .78F : 1F);
     }
 
@@ -43,21 +64,29 @@ final class CombatSounds {
         String move = mob.getCurrentAction();
         if (lead) {
             // With the second hits, the first three pairs play DMZ's 1,3 / 5,2 / 4,6.
-            String cue = "pair_roundhouse".equals(move) ? "tap_turn"
-                    : "pair_hook_cross".equals(move) || "pair_launch".equals(move) ? "tap_hook" : "tap";
-            mob.playSound(ROOT + cue, .52F, "pair_launch".equals(move) ? .90F : 1F);
+            String cue = FighterCombo.kick(move) ? "tap_turn"
+                    : "pair_hook_cross".equals(move) || FighterCombo.finisher(move) ? "tap_hook" : "tap";
+            mob.playSound(ROOT + cue, "kaioken_attack".equals(move) ? .27F : .52F, FighterCombo.finisher(move) ? .90F : 1F);
             return;
         }
         switch (move == null ? "" : move) {
-            case "grab": case "pair_launch": case "push_kick": case "rush_kick":
+            case "kaioken_attack":
+                int age = SkillRegistry.KAIOKEN_ATTACK.castTicks - mob.castTimerTicks();
+                String cue = kind == DbeKiImpact.HEAVY ? "roundhouse"
+                        : age < 10 ? "heavy" : age < 19 ? "jab" : "hook";
+                // Keep the four syllables audible above the repeated impacts.
+                mob.playSound(ROOT+cue,.43F,age<10 ? 1.09F : .94F);
+                break;
+            case "evade_counter": case "grab": case "pair_launch": case "pair_finish_drive": case "pair_finish_kick": case "push_kick": case "rush_kick":
                 mob.playSound(ROOT + "launch", .96F, 1F);
                 break;
             case "flank_punch":
                 mob.playSound(ROOT + "rear", .98F, 1F);
                 break;
-            case "turn_kick": case "pair_roundhouse": case "low_sweep":
+            case "pair_low_kick": case "pair_side_kick": case "turn_kick": case "pair_roundhouse": case "low_sweep":
                 mob.playSound(ROOT + "roundhouse", .76F, "low_sweep".equals(move) ? 1.12F : 1F);
                 break;
+            case "pair_knee": case "pair_body_hook": case "pair_backfist":
             case "air_knee": case "body_hook": case "burst_hook": case "pair_hook_cross":
                 mob.playSound(ROOT + "hook", .69F, "air_knee".equals(move) ? .92F : 1F);
                 break;
@@ -74,7 +103,12 @@ final class CombatSounds {
     }
 
     static void dash(DbeMobEntity mob, boolean flight) {
-        mob.playSound(ROOT + (flight ? "flight" : "dash"), flight ? .83F : .53F, 1F);
+        float gain = flight ? .83F : .53F;
+        if ("kaioken_attack".equals(mob.getCurrentAction())) {
+            // The second dash overlaps the call that started on the opening punch.
+            gain = mob.castTimerTicks() < SkillRegistry.KAIOKEN_ATTACK.castTicks - 8 ? .32F : .60F;
+        }
+        mob.playSound(ROOT + (flight ? "flight" : "dash"), gain, 1F);
     }
 
     static void crash(EntityLivingBase mob, boolean floor) {

@@ -7,9 +7,9 @@ import net.minecraft.entity.player.EntityPlayer;
 final class ComboFootwork {
     private final DbeMobEntity mob;
     private int victim = -1, remaining;
-    private double dirX, dirZ, prevX, prevZ, budget;
+    private double dirX, dirZ, prevX, prevZ, budget, airDrop;
     private boolean airborne;
-    private double floorY, bounceHeight;
+    private double floorY, bounceHeight, stepFloor;
     private int recoilUntil, lastHeightTick, stalledUntil;
     private double lastHeight;
 
@@ -72,10 +72,16 @@ final class ComboFootwork {
         prevZ = p.posZ;
         victim = p.getEntityId();
         airborne = mob.air.active();
+        // Only this strike may follow one block down. The fallback is relative
+        // to the impact plane, never a fresh block per tick while falling.
+        stepFloor = mob.posY - (secondPunch && !airborne && mob.performingPair() && p instanceof EntityPlayer ? 1 : 0);
+        airDrop = airborne && secondPunch && p instanceof EntityPlayer ? .72 : 0;
         if (p instanceof EntityPlayer && !airborne && (followBounce || Math.abs(p.posY - mob.posY) < (secondPunch ? .8 : .35))) {
             floorY = mob.posY;
-            // A second hit can lift the player from partway up the last arc.
-            bounceHeight = followBounce ? 2.2 : 1.45;
+            // A late packet can confirm the hit partway up the next arc.
+            // Count only the lift since contact, with the same two-hit cap.
+            double liftAtContact = secondPunch ? Math.max(0, p.posY - floorY) : 0;
+            bounceHeight = followBounce ? 2.2 : Math.min(2.2, 1.45 + liftAtContact);
             recoilUntil = mob.ticksExisted + 14;
         }
         remaining = ticks;
@@ -92,9 +98,21 @@ final class ComboFootwork {
         return followingLaunch(target) ? .6 : .42;
     }
 
+    private boolean clearStep(double x, double z, boolean flying) {
+        EntityLivingBase target = mob.getAttackTarget();
+        double depth = .15;
+        if (!flying && target instanceof EntityPlayer && mob.posY > stepFloor
+                && target.posY < mob.posY - .18 && target.posY >= stepFloor - .05
+                && !AerialCombat.playerFlying((EntityPlayer)target)) {
+            depth = Math.min(1.02, mob.posY - stepFloor + .02);
+        }
+        return EscapeRoute.safeStep(mob, x * .5, 0, z * .5, !flying, depth)
+                && EscapeRoute.safeStep(mob, x, 0, z, !flying, depth);
+    }
+
     void tick() {
         if (!active()) return;
-        // A two-move clip starts during recoil. Continue the original straight
+        // A linked strike starts during recoil. Continue the original straight
         // follow step, with the same budget and the same sidestep checks.
         if (mob.strikeCommitted() && !mob.performingPair()) {
             remaining = 0;
@@ -102,7 +120,7 @@ final class ComboFootwork {
         }
         EntityLivingBase p = mob.getAttackTarget();
         if (p == null || p.getEntityId() != victim || p.hurtResistantTime <= 0
-                || mob.isAiFrozenForTest() || mob.scriptedMode() != 0 || mob.reaction.occupied()
+                || mob.scriptedMode() != 0 || mob.reaction.occupied()
                 || mob.reaction.holdingGround() || mob.air.active() != airborne
                 || !CombatRules.canHit(mob, p) || !mob.canEntityBeSeen(p)) {
             clear();
@@ -127,6 +145,16 @@ final class ComboFootwork {
             clear();
             return;
         }
+        // DBC can report a short drop one packet after the next windup
+        // starts. Lower the attacker along the same lane, never the victim.
+        if (airDrop > 0 && mob.performingPair() && mob.strikeCommitted() && !p.onGround
+                && mob.posY - p.posY > .42 && p.hurtResistantTime > 10) {
+            double down = Math.min(Math.min(.18, airDrop), mob.posY - p.posY - .32);
+            if (EscapeRoute.safeStep(mob, 0, -down, 0, false)) {
+                mob.lowerAirStrike(p, down);
+                airDrop -= down;
+            }
+        }
         double gap = dx * dirX + dz * dirZ - (mob.width + p.width) * .5 - .6;
         // As in DMZ's lunge, spend a fraction of the gap left to contact.
         double step = Math.min(Math.min(stepLimit(p), budget), gap * 2 / (Math.min(3, remaining) + 1));
@@ -136,12 +164,17 @@ final class ComboFootwork {
         // NPC pursuit uses the hover timer, independently of player aerial combat.
         // When already flying, a horizontal step still checks its entire lane.
         boolean flying = airborne || p instanceof DbeMobEntity && mob.isFlightActive();
-        if (!EscapeRoute.safeStep(mob, x * .5, 0, z * .5, !flying)
-                || !EscapeRoute.safeStep(mob, x, 0, z, !flying)) {
-            clear();
-            return;
+        if (!clearStep(x, z, flying)) {
+            // When knockback runs nearly parallel to a wall, discard only
+            // the blocked component. Never pick a new heading from the player.
+            if (p instanceof EntityPlayer && Math.abs(dirX) >= .94 && z != 0 && clearStep(x, 0, flying)) z = 0;
+            else if (p instanceof EntityPlayer && Math.abs(dirZ) >= .94 && x != 0 && clearStep(0, z, flying)) x = 0;
+            else {
+                clear();
+                return;
+            }
         }
         mob.moveInFlight(x, flying ? 0 : -.001, z);
-        budget -= step;
+        budget -= Math.hypot(x, z);
     }
 }

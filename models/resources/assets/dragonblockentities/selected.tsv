@@ -7,7 +7,7 @@ bojack	bojack	波杰克	1	0.66	1.98	BLAST	2	BASE	10000	1000	base	legacy/bojack
 bojacksuper	bojacksuper	波杰克（全力）	1	0.72	2.07	BRAWLER	6	BASE	17000	1700	base	legacy/bojacksuper
 broly	broly	布罗利（Z·传说超赛）	1.10455	1	2.7	BRAWLER	6	BASE	10000	500	base	legacy/brolyzlssj
 cell	cell	沙鲁（完全体）	1.07	0.68	2	WAVE	2	BASE	6500	325	base	jinryuudragonbc:npcs/cell3.png
-daima_goku	daima_goku	悟空（大魔·成年·超四）	1.01331	0.62	1.85	WAVE	4	BASE	7400	370	base	legacy/daimagokussj4
+daima_goku	daima_goku	悟空（大魔·成年·超四）	1.01331	0.62	1.85	WAVE	4	SUPER_SAIYAN	7400	370	base	legacy/daimagokussj4
 daima_vegeta	daima_vegeta	贝吉塔（大魔·迷你·超三）	1.09091	0.5	1.3	ASSAULT	7	SUPER_SAIYAN	7100	355	base	legacy/daimavegetassj3child
 frieza	frieza	弗利萨（最终形态） · 高清	0.93273	0.57	1.71	EMPEROR	5	BASE	3600	360	base	jinryuudragonbc:npcs/freeza4.png
 gas	gas	佳斯	1	0.63	1.89	BRAWLER	3	BASE	15500	775	base	legacy/jiasi
@@ -24,9 +24,9 @@ gomah	gomah	戈麻（第三魔眼）	0.96257	0.95	2.5	DESTROYER	4	BASE	9500	475	
 granolah	granolah	格兰诺拉	1.05	0.63	1.89	PRECISION	6	BASE	14500	725	base	legacy/glnl1
 granolah_3	granolah_3	格兰诺拉（双红眼）	1.05	0.63	1.89	PRECISION	6	BASE	16800	840	base	legacy/glnl3
 granolah_long	granolah_long	格兰诺拉（长发）	1.05	0.63	1.89	PRECISION	6	BASE	15900	795	base	legacy/glnl
-gt_gogeta_ssj4	gt_gogeta_ssj4	悟吉塔（GT·超四）	1.06364	0.65	1.95	WAVE	2	BASE	15800	790	base	legacy/gogetassj4
-gt_goku_ssj4	gt_goku_ssj4	悟空（GT·超四）	1.03636	0.64	1.9	WAVE	4	BASE	9600	480	base	legacy/gokussj4
-gt_vegeta_ssj4	gt_vegeta_ssj4	贝吉塔（GT·超四）	1.02778	0.62	1.85	ASSAULT	7	BASE	9400	470	base	legacy/vegetassj4
+gt_gogeta_ssj4	gt_gogeta_ssj4	悟吉塔（GT·超四）	1.06364	0.65	1.95	WAVE	2	SUPER_SAIYAN	15800	790	base	legacy/gogetassj4
+gt_goku_ssj4	gt_goku_ssj4	悟空（GT·超四）	1.03636	0.64	1.9	WAVE	4	SUPER_SAIYAN	9600	480	base	legacy/gokussj4
+gt_vegeta_ssj4	gt_vegeta_ssj4	贝吉塔（GT·超四）	1.02778	0.62	1.85	ASSAULT	7	SUPER_SAIYAN	9400	470	base	legacy/vegetassj4
 kidbuu	kidbuu	魔人布欧（纯粹）	0.8	0.48	1.45	BRAWLER	3	BASE	8100	405	base	jinryuudragonbc:npcs/kidMajinBuu.png
 krillin	krillin	克林（橙衣）	1.04167	0.52	1.5	DISC	7	BASE	2600	140	base	legacy/krillin1
 majin_duu	majin_duu	魔人杜乌	0.81818	0.7	1.5	BRAWLER	6	BASE	6700	335	base	legacy/majinduu
@@ -39,9 +39,9 @@ omega	omega	一星龙（超级）	1.18889	0.8	2.14	DESTROYER	4	BASE	13600	680	ba
 piccolo	piccolo	比克（白披风）	1.08333	0.65	1.95	CONTROL	6	BASE	4200	190	base	legacy/piccolo
 raditz	raditz	拉蒂兹	0.98182	0.63	1.89	BLAST	3	BASE	300	30	base	legacy/raditz
 super17	super17	超级17号	1.07778	0.66	1.94	PRECISION	7	BASE	9700	485	base	legacy/super17
-tamagami_1	tamagami_1	玉神一号	0.70707	1	3.5	BRAWLER	2	BASE	6900	345	base	legacy/tamagami1
-tamagami_2	tamagami_2	玉神二号	0.69652	1	3.5	BLAST	2	BASE	6300	315	base	legacy/tamagami2
-tamagami_3	tamagami_3	玉神三号	0.68889	1.1	3.1	BRAWLER	2	BASE	5800	290	base	legacy/tamagami3
+tamagami_1	tamagami_1	球神一号	0.70707	1	3.5	BRAWLER	2	BASE	6900	345	base	legacy/tamagami1
+tamagami_2	tamagami_2	球神二号	0.69652	1	3.5	BLAST	2	BASE	6300	315	base	legacy/tamagami2
+tamagami_3	tamagami_3	球神三号	0.68889	1.1	3.1	BRAWLER	2	BASE	5800	290	base	legacy/tamagami3
 teen_gohan	teen_gohan	孙悟饭（少年·紫衣·超二）	1.36752	0.6	1.6	PRODIGY	7	SUPER_SAIYAN	5900	295	base	legacy/gohanteenssj2
 tien	tien	天津饭（Z·前期）	1	0.65	1.95	TRI_BEAM	7	BASE	2900	155	base	jinryuudragonbc:npcs/tien_shinhan.png
 trunks	trunks	特兰克斯（未来 Z·夹克·常态）	1	0.6	1.8	SWORDSMAN	2	BASE	4200	210	base	legacy/trunksfutur
@@ -49,7 +49,7 @@ ultimate_gohan	ultimate_gohan	孙悟饭（成年·橙衣·潜能释放）	1.0909
 vegeta	vegeta	贝吉塔（沙鲁篇·常态）	1.11111	0.6	1.8	ASSAULT	7	BASE	3800	205	base	legacy/vegeta
 vegeta_blue	vegeta_blue	贝吉塔（蓝色战斗服·超蓝）	1.11111	0.6	1.8	ASSAULT	7	BLUE	10100	515	base	legacy/vegetassjb
 vegeta_ego	vegeta_ego	贝吉塔（自我极意）	1.14198	0.63	1.85	ASSAULT	5	BASE	15400	800	base	legacy/vegetazw
-vegeta_evolved	vegeta_evolved	贝吉塔（深蓝）	1.14198	0.63	1.85	ASSAULT	7	BLUE	12100	615	base	legacy/vegetassjbe
+vegeta_evolved	vegeta_evolved	贝吉塔（深蓝）	1.14198	0.63	1.85	ASSAULT	7	BASE	12100	615	base	legacy/vegetassjbe
 vegeta_ssj	vegeta_ssj	贝吉塔（沙鲁篇·超赛）	1.09091	0.6	1.8	ASSAULT	7	SUPER_SAIYAN	4800	250	base	legacy/vegetassj
 yamcha	yamcha	雅木茶（Z·长发）	1.02778	0.6	1.85	WAVE	7	BASE	2300	120	base	legacy/yamcha2
 legacy_gohankid1	legacy_gohankid1	孙悟饭（幼年·第一阶段·紫衣）	1	0.36	1.00188	PRODIGY	7	BASE	2080	104	variant	legacy/gohankid1
@@ -63,10 +63,10 @@ legacy_xenogohan	legacy_xenogohan	孙悟饭（时巡·常态）	1	0.55741	1.6394
 legacy_xenogohanssj	legacy_xenogohanssj	孙悟饭（时巡·超赛）	1	0.5636	1.65766	PRODIGY	7	SUPER_SAIYAN	6400	320	variant	legacy/xenogohanssj
 legacy_xenogohanssj2	legacy_xenogohanssj2	孙悟饭（时巡·超二）	1	0.5636	1.65766	PRODIGY	7	SUPER_SAIYAN	6400	320	variant	legacy/xenogohanssj2
 legacy_xenogohanssj3	legacy_xenogohanssj3	孙悟饭（时巡·超三）	1	0.5636	1.65766	PRODIGY	7	SUPER_SAIYAN	6400	320	variant	legacy/xenogohanssj3
-legacy_xenogohanssj4	legacy_xenogohanssj4	孙悟饭（时巡·超四）	1	0.5636	1.65766	PRODIGY	7	BASE	9600	480	variant	legacy/xenogohanssj4
+legacy_xenogohanssj4	legacy_xenogohanssj4	孙悟饭（时巡·超四）	1	0.5636	1.65766	PRODIGY	7	SUPER_SAIYAN	9600	480	variant	legacy/xenogohanssj4
 legacy_gohanultimatexeno	legacy_gohanultimatexeno	孙悟饭（时巡·潜能释放）	1	0.5636	1.65766	PRODIGY	7	BASE	3200	160	variant	legacy/gohanultimatexeno
 legacy_xenogohan2	legacy_xenogohan2	孙悟饭（时巡·第二套·常态）	1	0.55741	1.63944	PRODIGY	7	BASE	3200	160	variant	legacy/xenogohan2
-legacy_gohanssj4	legacy_gohanssj4	孙悟饭（超四）	1	0.5636	1.65766	PRODIGY	7	BASE	9600	480	variant	legacy/gohanssj4
+legacy_gohanssj4	legacy_gohanssj4	孙悟饭（超四）	1	0.5636	1.65766	PRODIGY	7	SUPER_SAIYAN	9600	480	variant	legacy/gohanssj4
 legacy_gohanhighschool	legacy_gohanhighschool	孙悟饭（高中·常态）	1	0.60559	1.78116	PRODIGY	7	BASE	3200	160	variant	legacy/gohanhighschool
 legacy_gohanssjhighschool	legacy_gohanssjhighschool	孙悟饭（高中·超赛）	1	0.60559	1.78116	PRODIGY	7	SUPER_SAIYAN	6400	320	variant	legacy/gohanssjhighschool
 legacy_futuregohan	legacy_futuregohan	孙悟饭（未来·双臂·常态）	1	0.55122	1.62122	PRODIGY	7	BASE	3200	160	variant	legacy/futuregohan
@@ -96,7 +96,7 @@ legacy_gtgokussj3child	legacy_gtgokussj3child	悟空（GT·幼年·超三）	1	0
 legacy_gokusuper	legacy_gokusuper	悟空（维斯道服·常态）	1	0.61934	1.8216	BALANCED	2	BASE	3200	160	variant	legacy/gokusuper
 legacy_gokusuperssj	legacy_gokusuperssj	悟空（维斯道服·超赛）	1	0.61934	1.8216	BALANCED	2	SUPER_SAIYAN	6400	320	variant	legacy/gokusuperssj
 legacy_gokusuperssjb	legacy_gokusuperssjb	悟空（维斯道服·超蓝）	1	0.61934	1.8216	BALANCED	2	BLUE	9600	480	variant	legacy/gokusuperssjb
-legacy_gokussjbk	legacy_gokussjbk	悟空（超蓝界王拳）	1	0.5636	1.65766	BALANCED	2	BLUE	9600	480	variant	legacy/gokussjbk
+legacy_gokussjbk	legacy_gokussjbk	悟空（超蓝界王拳）	1	0.5636	1.65766	BALANCED	2	BASE	9600	480	variant	legacy/gokussjbk
 legacy_gokussj5	legacy_gokussj5	悟空（超五）	1	0.61934	1.8216	BALANCED	2	BASE	3200	160	variant	legacy/gokussj5
 legacy_daimagoku	legacy_daimagoku	悟空（大魔·成年·常态）	1	0.55741	1.63944	BALANCED	2	BASE	3200	160	variant	legacy/daimagoku
 legacy_daimagokussj	legacy_daimagokussj	悟空（大魔·成年·超赛）	1	0.5636	1.65766	BALANCED	2	SUPER_SAIYAN	6400	320	variant	legacy/daimagokussj
@@ -106,7 +106,7 @@ legacy_xenogoku	legacy_xenogoku	悟空（时巡·常态）	1	0.61934	1.8216	BALA
 legacy_xenogokussj	legacy_xenogokussj	悟空（时巡·超赛）	1	0.61934	1.8216	BALANCED	2	SUPER_SAIYAN	6400	320	variant	legacy/xenogokussj
 legacy_xenogokussj2	legacy_xenogokussj2	悟空（时巡·超二）	1	0.61934	1.8216	BALANCED	2	SUPER_SAIYAN	6400	320	variant	legacy/xenogokussj2
 legacy_xenogokussj3	legacy_xenogokussj3	悟空（时巡·超三）	1	0.61934	1.8216	BALANCED	2	SUPER_SAIYAN	6400	320	variant	legacy/xenogokussj3
-legacy_xenogokussj4	legacy_xenogokussj4	悟空（时巡·超四）	1	0.61934	1.8216	BALANCED	2	BASE	9600	480	variant	legacy/xenogokussj4
+legacy_xenogokussj4	legacy_xenogokussj4	悟空（时巡·超四）	1	0.61934	1.8216	BALANCED	2	SUPER_SAIYAN	9600	480	variant	legacy/xenogokussj4
 legacy_xenogoku2	legacy_xenogoku2	悟空（时巡·第二套·常态）	1	0.61934	1.8216	BALANCED	2	BASE	3200	160	variant	legacy/xenogoku2
 legacy_xenogoku2ssj	legacy_xenogoku2ssj	悟空（时巡·第二套·超赛）	1	0.61934	1.8216	BALANCED	2	SUPER_SAIYAN	6400	320	variant	legacy/xenogoku2ssj
 legacy_xenogoku2ssj2	legacy_xenogoku2ssj2	悟空（时巡·第二套·超二）	1	0.61934	1.8216	BALANCED	2	SUPER_SAIYAN	6400	320	variant	legacy/xenogoku2ssj2
@@ -133,12 +133,12 @@ legacy_daimavegeta	legacy_daimavegeta	贝吉塔（大魔·迷你·常态）	1	0.
 legacy_daimavegetassj	legacy_daimavegetassj	贝吉塔（大魔·迷你·超赛）	1	0.40257	1.18404	ASSAULT	7	SUPER_SAIYAN	6400	320	variant	legacy/daimavegetassj
 legacy_daimavegetassj2	legacy_daimavegetassj2	贝吉塔（大魔·迷你·超二）	1	0.40257	1.18404	ASSAULT	7	SUPER_SAIYAN	6400	320	variant	legacy/daimavegetassj2
 legacy_daimavegetassj3	legacy_daimavegetassj3	贝吉塔（大魔·成年·超三）	1	0.61934	1.8216	ASSAULT	7	SUPER_SAIYAN	6400	320	variant	legacy/daimavegetassj3
-legacy_daimavegetassj4	legacy_daimavegetassj4	贝吉塔（大魔·成年·超四）	1	0.61676	1.81401	ASSAULT	7	BASE	9600	480	variant	legacy/daimavegetassj4
+legacy_daimavegetassj4	legacy_daimavegetassj4	贝吉塔（大魔·成年·超四）	1	0.61676	1.81401	ASSAULT	7	SUPER_SAIYAN	9600	480	variant	legacy/daimavegetassj4
 legacy_xenovegeta	legacy_xenovegeta	贝吉塔（时巡·常态）	1	0.55741	1.63944	ASSAULT	7	BASE	3200	160	variant	legacy/xenovegeta
 legacy_xenovegetassj	legacy_xenovegetassj	贝吉塔（时巡·超赛）	1	0.55741	1.63944	ASSAULT	7	SUPER_SAIYAN	6400	320	variant	legacy/xenovegetassj
 legacy_xenovegetassj2	legacy_xenovegetassj2	贝吉塔（时巡·超二）	1	0.55741	1.63944	ASSAULT	7	SUPER_SAIYAN	6400	320	variant	legacy/xenovegetassj2
 legacy_xenovegetassj3	legacy_xenovegetassj3	贝吉塔（时巡·超三）	1	0.55741	1.63944	ASSAULT	7	SUPER_SAIYAN	6400	320	variant	legacy/xenovegetassj3
-legacy_xenovegetassj4	legacy_xenovegetassj4	贝吉塔（时巡·超四）	1	0.55741	1.63944	ASSAULT	7	BASE	9600	480	variant	legacy/xenovegetassj4
+legacy_xenovegetassj4	legacy_xenovegetassj4	贝吉塔（时巡·超四）	1	0.55741	1.63944	ASSAULT	7	SUPER_SAIYAN	9600	480	variant	legacy/xenovegetassj4
 legacy_xenovegeta2	legacy_xenovegeta2	贝吉塔（时巡·第二套·常态）	1	0.55741	1.63944	ASSAULT	7	BASE	3200	160	variant	legacy/xenovegeta2
 legacy_xenovegeta2ssj	legacy_xenovegeta2ssj	贝吉塔（时巡·第二套·超赛）	1	0.55741	1.63944	ASSAULT	7	SUPER_SAIYAN	6400	320	variant	legacy/xenovegeta2ssj
 legacy_xenovegeta2ssj2	legacy_xenovegeta2ssj2	贝吉塔（时巡·第二套·超二）	1	0.55741	1.63944	ASSAULT	7	SUPER_SAIYAN	6400	320	variant	legacy/xenovegeta2ssj2
@@ -169,7 +169,7 @@ legacy_angol	legacy_angol	安格尔	1	0.55741	1.63944	BRAWLER	2	BASE	3200	160	va
 legacy_angila	legacy_angila	安基拉	1	0.71225	2.09484	BRAWLER	2	BASE	3200	160	variant	legacy/angila
 legacy_bdk	legacy_bdk	巴达克	1	0.55741	1.63944	BRAWLER	2	BASE	3200	160	variant	legacy/bdk
 legacy_bdkssj	legacy_bdkssj	巴达克（超赛）	1	0.5636	1.65766	BRAWLER	2	SUPER_SAIYAN	6400	320	variant	legacy/bdkssj
-legacy_bdkssj4	legacy_bdkssj4	巴达克（超四）	1	0.57599	1.69409	BRAWLER	2	BASE	9600	480	variant	legacy/bdkssj4
+legacy_bdkssj4	legacy_bdkssj4	巴达克（超四）	1	0.57599	1.69409	BRAWLER	2	SUPER_SAIYAN	9600	480	variant	legacy/bdkssj4
 legacy_bdkssj3	legacy_bdkssj3	巴达克（超三）	1	0.5636	1.65766	BRAWLER	2	SUPER_SAIYAN	6400	320	variant	legacy/bdkssj3
 legacy_bdkssjb	legacy_bdkssjb	巴达克（超蓝）	1	0.5636	1.65766	BRAWLER	2	BLUE	9600	480	variant	legacy/bdkssjb
 legacy_bdkssjb3	legacy_bdkssjb3	巴达克（超蓝三）	1	0.5636	1.65766	BRAWLER	2	BLUE	9600	480	variant	legacy/bdkssjb3
@@ -196,7 +196,7 @@ legacy_2stars	legacy_2stars	二星龙	1	0.62214	1.82982	BRAWLER	2	BASE	3200	160	
 legacy_fu	legacy_fu	弗	1	0.61934	1.8216	BRAWLER	2	BASE	3200	160	variant	legacy/fu
 legacy_freeza5damaged	legacy_freeza5damaged	弗利萨（战损·第一阶段）	1	0.61934	1.8216	EMPEROR	5	BASE	3200	160	variant	legacy/freeza5damaged
 legacy_freeza6damaged	legacy_freeza6damaged	弗利萨（战损·第二阶段）	1	0.61934	1.8216	EMPEROR	5	BASE	3200	160	variant	legacy/freeza6damaged
-legacy_hsfls	legacy_hsfls	弗利萨（黑金）	1	0.61934	1.8216	EMPEROR	5	BASE	3200	160	variant	legacy/hsfls
+legacy_hsfls	legacy_hsfls	弗利萨（黑金）	1	0.61934	1.8216	EMPEROR	5	FRIEZA_BLACK	20000	1800	variant	legacy/hsfls
 legacy_zsfls	legacy_zsfls	弗利萨（钻石）	1	0.61934	1.8216	EMPEROR	5	BASE	3200	160	variant	legacy/zsfls
 legacy_kogusuper	legacy_kogusuper	哥高亚（全力）	1	0.61934	1.8216	BRAWLER	2	BASE	6400	320	variant	legacy/kogusuper
 legacy_gomahthirdeyegigantic	legacy_gomahthirdeyegigantic	戈麻（第三魔眼·巨大化）	0.93002	1.8768	5.52	BRAWLER	2	BASE	3200	160	variant	legacy/gomahthirdeyegigantic
@@ -248,7 +248,7 @@ legacy_majinbuuvegeto	legacy_majinbuuvegeto	魔人布欧（吸收贝吉特）	1	
 legacy_majinduu2	legacy_majinduu2	魔人杜乌（超三）	1	0.61934	1.8216	BRAWLER	2	SUPER_SAIYAN	6400	320	variant	legacy/majinduu2
 legacy_majinsoldier1	legacy_majinsoldier1	魔人士兵（款式 1）	1	0.68128	2.00376	BRAWLER	2	BASE	2080	104	variant	legacy/majinsoldier1
 legacy_majinsoldier2	legacy_majinsoldier2	魔人士兵（款式 2）	1	0.55741	1.63944	BRAWLER	2	BASE	2080	104	variant	legacy/majinsoldier2
-legacy_monaka	legacy_monaka	莫纳卡	1	0.43354	1.27512	BRAWLER	2	BASE	3200	160	variant	legacy/monaka
+legacy_monaka	legacy_monaka	莫纳卡	1	0.43354	1.27512	BRAWLER	2	BASE	100	10	variant	legacy/monaka
 legacy_moah	legacy_moah	莫亚	1	0.58838	1.73052	BRAWLER	2	BASE	3200	160	variant	legacy/moah
 legacy_nail	legacy_nail	内鲁	1	0.61934	1.8216	CONTROL	6	BASE	3200	160	variant	legacy/nail
 legacy_nicky	legacy_nicky	力奇	1	0.61934	1.8216	BRAWLER	2	BASE	3200	160	variant	legacy/nicky

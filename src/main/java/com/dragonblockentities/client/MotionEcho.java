@@ -90,7 +90,8 @@ final class MotionEcho {
             }
             // A rear-strike flag persists until the next blink. Only its sequence
             // edge can emit a pose, including when the fighter later flies back.
-            if (fresh && blink && mob.rearStrikeBlink()) {
+            boolean lunge = mob.kaiokenActive() && dx*dx+dy*dy+dz*dz>.36 && time-born>2;
+            if (fresh && (blink && mob.rearStrikeBlink() || lunge)) {
                 Pose old = echo;
                 echo = previous;
                 previous = old;

@@ -12,7 +12,7 @@ public final class DbeVegeta extends DbeMobEntity {
         .experience(100).aggressive(true).teleport(true)
         .style(FightingStyle.ASSAULT)
         .attacks(new byte[] { 1, 3 }, new byte[] { 3 })
-        .aura(0x6748FF, 0xB498FF)
+        .aura(0xFFFFFF)
         .skills(1, 3, 8, 11, 12, 14, 15, 16, 17, 19, 20, 21, 22, 25)
         .skillColor(1, 7).skillColor(19, 7)
         .build();

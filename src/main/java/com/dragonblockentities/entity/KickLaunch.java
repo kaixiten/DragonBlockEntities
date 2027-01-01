@@ -17,7 +17,25 @@ final class KickLaunch {
         return JRMCoreH.StusEfcts(3, JRMCoreH.getString(p, "jrmcStatusEff"));
     }
 
-    void begin(EntityPlayer p) {
+    void begin(EntityPlayer p) { begin(p, .04); }
+
+    void beginCombo(EntityPlayer p, boolean earned) {
+        if (!earned || AerialCombat.playerFlying(p)) {
+            begin(p);
+            return;
+        }
+        // Set a launch floor, independent of vanilla recoil, gear and the
+        // downward velocity sample from the last step. Never stack a second kick.
+        String move = mob.getCurrentAction();
+        boolean rising = "pair_launch".equals(move);
+        boolean drive = "pair_finish_drive".equals(move);
+        double rise = rising ? .74 : drive ? .60 : .68;
+        begin(p, Math.max(0, rise - p.motionY), rising ? 2.64 : drive ? 2.96 : 2.80);
+    }
+
+    void begin(EntityPlayer p, double lift) { begin(p, lift, 3.14); }
+
+    private void begin(EntityPlayer p, double lift, double speed) {
         braking = false;
         if (!CombatRules.canHit(mob, p)) return;
         double x = p.posX - mob.posX, z = p.posZ - mob.posZ;
@@ -33,7 +51,7 @@ final class KickLaunch {
         braking = turbo(p);
         // Ordinary ground recoil coasts for about 15 blocks. Turbo brakes
         // between packets, so deliver its shorter impulse in bounded steps.
-        impulse(p, braking ? 3.15 : 3.14, .04);
+        impulse(p, braking ? 3.15 : speed, lift);
     }
 
     private void impulse(EntityPlayer p, double speed, double lift) {

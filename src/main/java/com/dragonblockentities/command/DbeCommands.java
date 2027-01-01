@@ -11,6 +11,8 @@ public final class DbeCommands {
         CommandSummonDbe.refreshNames();
         event.registerServerCommand(new CommandSummonDbe());
         event.registerServerCommand(new CommandDbeAlly());
+        event.registerServerCommand(new CommandDbeSquad());
         event.registerServerCommand(new CommandDbeModel());
+        event.registerServerCommand(new CommandDbeForm());
     }
 }

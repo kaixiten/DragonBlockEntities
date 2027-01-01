@@ -12,7 +12,7 @@ public final class DbePiccolo extends DbeMobEntity {
         .experience(100).aggressive(true).teleport(true)
         .style(FightingStyle.CONTROL)
         .attacks(new byte[] { 1, 3 }, new byte[] { 7 })
-        .aura(0x37BB9A, 0xAAF4BF)
+        .aura(0xFFFFFF)
         .skills(1, 8, 11, 12, 13, 14, 15, 16, 17, 19, 20, 23, 24, 25)
         .skillColor(1, 7).skillColor(19, 7)
         .build();

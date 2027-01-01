@@ -1,12 +1,10 @@
 package com.dragonblockentities.compat;
 
-import java.util.HashMap;
-import java.util.Map;
-
-import com.dragonblockentities.lib.ModVars;
+import com.dragonblockentities.lib.DbeLog;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
-import cpw.mods.fml.common.Loader;
+import cpw.mods.fml.common.FMLCommonHandler;
+import noppes.npcs.entity.EntityCustomNpc;
 
 import noppes.npcs.api.entity.ICustomNpc;
 import noppes.npcs.entity.EntityNPCInterface;
@@ -16,24 +14,25 @@ import noppes.npcs.scripted.event.NpcEvent;
 /**
  * CustomNPC+ side of the integration (only ever loaded when CustomNPC+ is installed).
  *
- * <p>When an NPC is named after a character we know, we point its model / animation file / idle
- * animation at our assets through the npcgecko addon (if present) and set its skin to our texture.
- * The NPC itself only has to use CustomNPC+'s "CustomNPC GeoModel" model type once.</p>
+ * Native NPC models and combat use the CNPC model data. Only legacy scripts with arbitrary
+ * external geometry use the optional npcgecko bridge.
  */
 public final class CnpcEvents {
 
-    private static final Map<String, String> APPLIED = new HashMap<String, String>();
     private static boolean registered = false;
 
     /** Called reflectively by {@link CnpcIntegration}. */
     public static synchronized void register() {
         if (registered) return;
         registered = true;
-        NpcAPI.EVENT_BUS.register(new CnpcEvents());
+        CnpcIntegration.install(new CnpcHooks());
+        CnpcCombat.register();
+        if (FMLCommonHandler.instance().getSide().isClient()) CnpcClient.register();
+        if (GeckoBridge.isAvailable()) NpcAPI.EVENT_BUS.register(new CnpcEvents());
         try {
             NpcAPI.Instance().addGlobalObject("DragonBlockEntities", new CnpcScriptApi());
-        } catch (Throwable t) {
-            System.err.println("[" + ModVars.MOD_ID + "] could not register script API: " + t);
+        } catch (RuntimeException | LinkageError t) {
+            DbeLog.warn("Could not register NPC+ script API", t);
         }
         com.dragonblockentities.lib.DbeLog.info("CustomNPC+ integration active (npcgecko="
             + GeckoBridge.isAvailable() + ")");
@@ -51,38 +50,37 @@ public final class CnpcEvents {
 
     private void apply(ICustomNpc<EntityNPCInterface> npc) {
         if (npc == null) return;
-        String name = npc.getName();
-        CnpcPresets.Preset preset = CnpcPresets.match(name);
-        if (preset == null) return;
-
-        String uuid = npc.getMCEntity().getUniqueID().toString();
-        if (preset.registryName.equals(APPLIED.get(uuid))) return;
-        APPLIED.put(uuid, preset.registryName);
-
-        try {
-            npc.getMCEntity().display.texture = preset.texture;
-            npc.updateClient();
-        } catch (Throwable t) {
-            System.err.println("[" + ModVars.MOD_ID + "] could not set NPC texture: " + t);
-        }
+        if (!(npc.getMCEntity() instanceof EntityCustomNpc)) return;
+        EntityCustomNpc model = (EntityCustomNpc)npc.getMCEntity();
+        // Explicit selections always win. Do not replace a named quest NPC's ordinary skin.
+        Class<?> type = model.modelData.getEntityClass();
+        if (type == null || !type.getName().startsWith("com.goodbird.npcgecko.")) return;
+        CnpcPresets.Preset preset = CnpcPresets.match(npc.getName());
+        if (preset == null || preset.texture.equals(model.display.texture)) return;
+        model.display.texture = preset.texture;
         GeckoBridge.apply(npc, preset.geo, preset.animation, preset.idle);
+        npc.updateClient();
     }
 
-    /** Script global: {@code DragonBlockEntities.applyPreset(npc, "goku2")} etc. */
+    /** Script global: {@code DragonBlockEntities.applyPreset(npc, "goku")} etc. */
     public static final class CnpcScriptApi {
 
         public String[] list() {
-            java.util.List<CnpcPresets.Preset> presets = CnpcPresets.list();
-            String[] out = new String[presets.size()];
-            for (int i = 0; i < out.length; i++) out[i] = presets.get(i).registryName;
-            return out;
+            return com.dragonblockentities.entity.SelectedRoster.keys().toArray(new String[0]);
+        }
+
+        /** Scripted steps change the display, leaving quest stats, AI and faction on the CNPC host. */
+        public boolean transform(ICustomNpc<EntityNPCInterface> npc,String order) {
+            if(npc==null || !(npc.getMCEntity() instanceof EntityCustomNpc)) return false;
+            EntityCustomNpc host=(EntityCustomNpc)npc.getMCEntity();
+            if(host.worldObj.isRemote || !CnpcModels.startTransformation(host,order)) return false;
+            npc.updateClient();
+            return true;
         }
 
         public boolean applyPreset(ICustomNpc<EntityNPCInterface> npc, String registryName) {
-            CnpcPresets.Preset p = CnpcPresets.byRegistryName(registryName);
-            if (p == null || npc == null) return false;
-            npc.getMCEntity().display.texture = p.texture;
-            GeckoBridge.apply(npc, p.geo, p.animation, p.idle);
+            if (npc == null || !(npc.getMCEntity() instanceof EntityCustomNpc)
+                    || !CnpcModels.select((EntityCustomNpc)npc.getMCEntity(), registryName)) return false;
             npc.updateClient();
             return true;
         }
@@ -102,6 +100,18 @@ public final class CnpcEvents {
         public boolean setTexture(ICustomNpc<EntityNPCInterface> npc, String texture) {
             if (npc == null) return false;
             npc.getMCEntity().display.texture = texture;
+            npc.updateClient();
+            return true;
+        }
+
+        /** Persistent expression override for a native DBE appearance. "auto" returns to idle acting. */
+        public boolean setExpression(ICustomNpc<EntityNPCInterface> npc, String expression) {
+            if (npc == null || !(npc.getMCEntity() instanceof EntityCustomNpc) || expression == null
+                    || !expression.matches("auto|talk|closed|smirk|angry|grit|hurt|surprise")) return false;
+            EntityCustomNpc model = (EntityCustomNpc)npc.getMCEntity();
+            if (!CnpcModels.nativeModel(model)) return false;
+            if ("auto".equals(expression)) model.modelData.extra.removeTag("DbeExpression");
+            else model.modelData.extra.setString("DbeExpression", expression);
             npc.updateClient();
             return true;
         }

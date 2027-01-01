@@ -44,6 +44,7 @@ final class DbeFracture {
         if (Math.abs(patch.depth) > .17) return;
         int a = MathHelper.floor_double(patch.u), b = MathHelper.floor_double(patch.v);
         if (!patch.exposed(a, b)) return;
+        boolean rock = hit.kind() == DbeKiImpact.ROCK;
         GL11.glPushMatrix();
         GL11.glPushAttrib(GL11.GL_TEXTURE_BIT | GL11.GL_ENABLE_BIT | GL11.GL_DEPTH_BUFFER_BIT);
         try {
@@ -53,7 +54,10 @@ final class DbeFracture {
             GL11.glScalef(1, 1, patch.floor || patch.eastWest ? -patch.sign : patch.sign);
             GL11.glTranslated(0, 0, patch.depth + .006);
             GL11.glEnable(GL11.GL_TEXTURE_2D);
-            patch.cracks(age, opacity * Math.min(1, (hit.duration() - age) / 12));
+            if (rock) {
+                patch.plate(hit.radius(), age, opacity * Math.min(1, (hit.duration() - age) / 20));
+                if (age < 24) patch.debris(age,hit.radius());
+            } else patch.cracks(age, opacity * Math.min(1, (hit.duration() - age) / 12));
             if (age < 13) patch.chips(a, b, age, opacity);
         } finally {
             GL11.glPopAttrib();
@@ -68,16 +72,75 @@ final class DbeFracture {
     // Restrict the mask to actual full block faces. Re-read while fading so mining
     // or placing a neighbouring block cannot leave a floating piece of the decal.
     private boolean exposed(int a, int b) {
-        int x = x(a), y = y(b), z = z(a, b);
-        if (!world.blockExists(x, y, z)) return false;
+        return exposed(a,b,0);
+    }
+
+    private boolean exposed(int a, int b, int offset) {
+        int x = x(a) + (eastWest ? sign*offset : 0), y = y(b), z = z(a, b) + (!floor && !eastWest ? sign*offset : 0);
+        int fx=x+(eastWest ? sign : 0), fy=y+(floor ? 1 : 0), fz=z+(!eastWest && !floor ? sign : 0);
+        if (!world.blockExists(x, y, z) || !world.blockExists(fx,fy,fz)) return false;
         Block block = world.getBlock(x, y, z);
         return block.isOpaqueCube() && block.renderAsNormalBlock()
-            && !world.getBlock(x + (eastWest ? sign : 0), y + (floor ? 1 : 0),
-                    z + (!eastWest && !floor ? sign : 0)).getMaterial().blocksMovement();
+            && !world.getBlock(fx,fy,fz).getMaterial().blocksMovement();
+    }
+
+    // Expose the cracks from the contact outwards. UVs stay fixed as the wave
+    // advances, even where the cliff steps back a few blocks.
+    private void plate(double radius, float age, float alpha) {
+        FracturePattern.bind(seed, true);
+        double front = 1.5 + age*1.72;
+        Tessellator t = Tessellator.instance;
+        t.startDrawingQuads();
+        for (int a=MathHelper.floor_double(u-radius); a<u+radius; a++) {
+            for (int b=MathHelper.floor_double(v-radius); b<v+radius; b++) {
+                double r=Math.hypot(a+.5-u,b+.5-v);
+                if (r>radius+.6 || r>=front) continue;
+                int offset=nearestFace(a,b);
+                if (offset==Integer.MIN_VALUE) continue;
+                t.setColorRGBA_I(0xffffff,(int)(255*alpha*Math.min(1,front-r)));
+                double x0=Math.max(-radius,a-u), x1=Math.min(radius,a+1-u);
+                double y0=Math.max(-radius,b-v), y1=Math.min(radius,b+1-v);
+                if (x1<=x0 || y1<=y0) continue;
+                corner(t,x0,y0,radius,offset);
+                corner(t,x1,y0,radius,offset);
+                corner(t,x1,y1,radius,offset);
+                corner(t,x0,y1,radius,offset);
+            }
+        }
+        t.draw();
+    }
+
+    private int nearestFace(int a, int b) {
+        if (exposed(a,b)) return 0;
+        for (int d=1; d<=6; d++) {
+            if (exposed(a,b,d)) return d;
+            if (exposed(a,b,-d)) return -d;
+        }
+        return Integer.MIN_VALUE;
+    }
+
+    // One deterministic burst per impact, with gravity and no persistent particles.
+    private void debris(float age, double radius) {
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        Random r = new Random(seed);
+        Tessellator t = Tessellator.instance;
+        t.startDrawingQuads();
+        for (int i=0; i<138; i++) {
+            double angle=i*2.4, dist=radius*.87*Math.sqrt(r.nextDouble());
+            double dt=age-dist/1.72, speed=.08+.21*r.nextDouble(), size=.07+.17*r.nextDouble();
+            if (dt<0 || dt>14) continue;
+            double x=(dist+dt*speed)*Math.cos(angle), y=(dist+dt*speed)*Math.sin(angle)+dt*(.23-dt*.038);
+            double z=.1+dt*speed, dx=size*Math.cos(angle+dt), dy=size*Math.sin(angle+dt);
+            t.setColorRGBA_I(i%3==0 ? 0xa5a7b3 : 0x363441,(int)(230*(1-dt/14)));
+            t.addVertex(x-dx,y-dy,z); t.addVertex(x-.55*dy,y+.55*dx,z);
+            t.addVertex(x+dx,y+dy,z); t.addVertex(x+.55*dy,y-.55*dx,z);
+        }
+        t.draw();
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
     }
 
     private void cracks(float age, float alpha) {
-        FracturePattern.bind(seed);
+        FracturePattern.bind(seed, false);
         double radius = RADIUS * Math.min(1, .46 + age * .27);
         Tessellator t = Tessellator.instance;
         t.startDrawingQuads();
@@ -87,17 +150,17 @@ final class DbeFracture {
                 if (!exposed(a, b)) continue;
                 double x0 = Math.max(-radius, a-u), x1 = Math.min(radius, a+1-u);
                 double y0 = Math.max(-radius, b-v), y1 = Math.min(radius, b+1-v);
-                corner(t, x0, y0, radius);
-                corner(t, x1, y0, radius);
-                corner(t, x1, y1, radius);
-                corner(t, x0, y1, radius);
+                corner(t, x0, y0, radius, 0);
+                corner(t, x1, y0, radius, 0);
+                corner(t, x1, y1, radius, 0);
+                corner(t, x0, y1, radius, 0);
             }
         }
         t.draw();
     }
 
-    private static void corner(Tessellator t, double x, double y, double radius) {
-        t.addVertexWithUV(x, y, 0, .5 + x / (2 * radius), .5 + y / (2 * radius));
+    private static void corner(Tessellator t, double x, double y, double radius, int offset) {
+        t.addVertexWithUV(x, y, offset, .5 + x / (2 * radius), .5 + y / (2 * radius));
     }
 
     private void chips(int a, int b, float age, float alpha) {

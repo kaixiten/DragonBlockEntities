@@ -10,7 +10,7 @@ import net.minecraft.command.WrongUsageException;
 
 import net.minecraft.command.CommandBase;
 import net.minecraft.command.ICommandSender;
-import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 
 /**
@@ -34,7 +34,7 @@ public class CommandSummonDbe extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/dbesummon <name> [count] [team]";
+        return "command.dbesummon.usage";
     }
 
     @Override
@@ -53,18 +53,18 @@ public class CommandSummonDbe extends CommandBase {
     @Override
     public void processCommand(ICommandSender sender, String[] args) {
         if (args.length == 0) {
-            sender.addChatMessage(new ChatComponentText("Usage: " + getCommandUsage(sender)));
+            sender.addChatMessage(new ChatComponentTranslation(getCommandUsage(sender)));
             return;
         }
         if (SelectedRoster.get(args[0]) == null) {
-            sender.addChatMessage(new ChatComponentText("Unknown mob: " + args[0] + " (" + NAMES.size() + " available)"));
+            sender.addChatMessage(new ChatComponentTranslation("command.dbesummon.unknown",args[0],NAMES.size()));
             return;
         }
-        if (args.length > 3 || args.length == 3 && !args[2].matches("[A-Za-z0-9_-]{1,24}")) {
+        if (args.length > 3 && args.length != 6 || args.length >= 3 && !args[2].matches("[A-Za-z0-9_-]{1,24}")) {
             throw new WrongUsageException(getCommandUsage(sender));
         }
         int count = args.length > 1 ? parseIntBounded(sender, args[1], 1, 20) : 1;
-        String team = args.length == 3 ? args[2] : "";
+        String team = args.length >= 3 ? args[2] : "";
         World world = sender.getEntityWorld();
         int spawned = 0;
         net.minecraft.util.ChunkCoordinates centre = sender.getPlayerCoordinates();
@@ -72,7 +72,8 @@ public class CommandSummonDbe extends CommandBase {
         for (int i = 0; i < count; i++) {
             DbeMobEntity mob = SelectedRoster.create(args[0], world);
             if (mob == null) break;
-            mob.setCombatTeam(team);
+            if (args.length == 6) SpawnOptions.apply(mob,args,2);
+            else mob.setCombatTeam(team);
             // Check other slots on the ring before raising a fighter above an obstacle.
             boolean placed = false;
             for (int up = 0; up < 5 && !placed; up++) {
@@ -87,7 +88,7 @@ public class CommandSummonDbe extends CommandBase {
                 }
             }
         }
-        sender.addChatMessage(new ChatComponentText("Spawned " + spawned + "/" + count + " " + args[0]
-            + (team.isEmpty() ? "" : " [" + team + "]")));
+        sender.addChatMessage(new ChatComponentTranslation("command.dbesummon.spawned",spawned,count,args[0])
+                .appendText(team.isEmpty() ? "" : " [" + team + "]"));
     }
 }

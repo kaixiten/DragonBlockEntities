@@ -12,7 +12,7 @@ import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
 
-/** One committed, horizontal grab. Only the victim's swept hitbox can score a wall hit. */
+/** One committed grab. Only the victim's swept hitbox can score a wall hit. */
 final class BrolyGrab {
     enum Step { CONTINUE, MISSED, FINISHED }
     private static final double HAND=2.05, CARRY=16, THROW=24, SPEED=1.8;
@@ -21,6 +21,8 @@ final class BrolyGrab {
     private double dx, dz, distance, x, y, z;
     private float yaw, damage;
     private EntityLivingBase thrown;
+    private int nextRockCheck, lift;
+    private boolean rock;
 
     BrolyGrab(DbeMobEntity mob) { this.mob=mob; }
 
@@ -41,7 +43,54 @@ final class BrolyGrab {
         return mob.worldObj.rayTraceBlocks(a,b)!=null;
     }
 
+    // Use the same startup, guard window, ki, cooldown and interrupt path as the normal grab.
+    // Search from the player, so a cliff to either side or behind Broly can also be used.
+    boolean tryRockSlam(EntityLivingBase t, double gap) {
+        if (gap > SkillRegistry.BROLY_GRAB.maxRange || mob.ticksExisted < nextRockCheck
+                || !BrolyRock.eligible(mob,t) || mob.getAttackTarget()!=t || !canStart(t)
+                || !mob.duel.mayUse((EntityPlayer)t,SkillRegistry.BROLY_GRAB) || !CombatRules.canHit(mob,t)) return false;
+        nextRockCheck=mob.ticksExisted+10;
+        int bx=MathHelper.floor_double(t.posX), bz=MathHelper.floor_double(t.posZ);
+        if (!mob.worldObj.canBlockSeeTheSky(bx,MathHelper.floor_double(t.boundingBox.maxY)+1,bz)) return false;
+        double forward=Math.atan2(t.posZ-mob.posZ,t.posX-mob.posX);
+        // Lift into the rock face when possible. Also allow a lower cliff or an airborne fight.
+        for (int rise=4; rise>=0; rise-=4) {
+            if (rise>0 && !BrolyRock.clear(t,t.boundingBox.addCoord(0,rise,0))) continue;
+            AxisAlignedBB box=t.boundingBox.getOffsetBoundingBox(0,rise,0);
+            for (int i=0; i<16; i++) {
+                double a=forward+((i&1)==0 ? i/2 : -(i+1)/2)*Math.PI/8;
+                double vx=Math.cos(a), vz=Math.sin(a);
+                Contact hit=sweep(t,box,vx,vz,CARRY);
+                if (!hit.wall || hit.travel<1 || !mountain(t,hit,t.posX+vx*hit.travel,box.minY,t.posZ+vz*hit.travel)) continue;
+                double sx=t.posX-HAND*vx, sz=t.posZ-HAND*vz;
+                AxisAlignedBB start=mob.boundingBox.getOffsetBoundingBox(sx-mob.posX,box.minY-rise-mob.boundingBox.minY,sz-mob.posZ);
+                if (!BrolyRock.clear(mob,start.addCoord(0,rise,0))) continue;
+                // The hand must reach the target before either body rises above a low obstacle.
+                Contact reach=sweep(t,t.boundingBox,-vx,-vz,HAND);
+                if (reach.wall || reach.unloaded) continue;
+                Contact lane=sweep(mob,start.getOffsetBoundingBox(0,rise,0),vx,vz,hit.travel);
+                if (lane.wall || lane.unloaded) continue;
+                if (!mob.skillExecutor().use(SkillRegistry.BROLY_GRAB)) return false;
+                mob.blinkTo(sx,box.minY-rise,sz);
+                dx=vx;
+                dz=vz;
+                yaw=(float)Math.toDegrees(Math.atan2(-dx,dz));
+                mob.rotationYaw=mob.rotationYawHead=mob.renderYawOffset=yaw;
+                lift=rise;
+                rock=true;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean mountain(EntityLivingBase t, Contact hit, double px, double feet, double pz) {
+        return BrolyRock.mountain(mob.worldObj,px+hit.nx*t.width*.5,feet+t.height*.55,pz+hit.nz*t.width*.5,hit.nx,hit.nz);
+    }
+
     void begin() {
+        rock=false;
+        lift=0;
         yaw=mob.rotationYaw;
         dx=-Math.sin(Math.toRadians(yaw));
         dz=Math.cos(Math.toRadians(yaw));
@@ -86,24 +135,38 @@ final class BrolyGrab {
         if (!mob.grab.holding(t) || t.getDistanceSq(x,y,z)>6.25
                 || t instanceof DbeMobEntity && !((DbeMobEntity)t).grab.held()) return Step.MISSED;
         mob.grab.refresh();
-        double step=Math.min(1,CARRY-distance);
+        if (lift>0) {
+            AxisAlignedBB held=t.boundingBox.getOffsetBoundingBox(x-t.posX,y-t.posY,z-t.posZ);
+            if (!BrolyRock.clear(t,held.addCoord(0,1,0)) || !BrolyRock.clear(mob,mob.boundingBox.addCoord(0,1,0)))
+                return Step.MISSED;
+            mob.setPosition(mob.posX,mob.posY+1,mob.posZ);
+            mob.onGround=false;
+            y++;
+            lift--;
+            place(t,0,0);
+            return Step.CONTINUE;
+        }
+        double step=Math.min(rock ? 1.5 : 1,CARRY-distance);
         // Ease into a full arm extension when catching at point-blank range.
         double gap=(x-mob.posX)*dx+(z-mob.posZ)*dz;
         double follow=Math.max(0,step-Math.max(0,HAND-gap));
         Contact hit=sweep(t,step);
         if (hit.unloaded || !moveCaster(Math.min(follow,hit.travel))) return Step.MISSED;
         distance+=hit.travel;
-        place(t,hit.travel,hit.wall ? 0 : 1);
+        place(t,hit.travel,hit.wall ? 0 : step);
         if (hit.wall) {
             mob.grab.drop();
             pose("broly_slam",7);
-            impact(t,hit,damage);
+            // Recheck equipment, saved progress and the real collision, not the predicted destination.
+            boolean finish=rock && BrolyRock.eligible(mob,t) && mountain(t,hit,x,t.boundingBox.minY,z);
+            if (finish) BrolyRock.record((EntityPlayer)t);
+            impact(t,hit,damage,finish);
             return Step.FINISHED;
         }
         if (distance<CARRY) {
             // Wind up during the final eight strides. A nearby wall keeps the
             // straight grip for a slam. Each stride still checks for new obstacles.
-            if (distance==CARRY-WINDUP) {
+            if (!rock && distance==CARRY-WINDUP) {
                 Contact remaining=sweep(t,WINDUP);
                 if (!remaining.wall && !remaining.unloaded) pose("broly_windup",WINDUP+1);
             }
@@ -133,6 +196,7 @@ final class BrolyGrab {
         EntityLivingBase t=thrown;
         if (t==null) return;
         if (!CombatRules.canHit(mob,t) || !mob.isEntityAlive() || t.ridingEntity!=null || t.noClip
+                || t instanceof EntityPlayer && ThrowControl.justDodged((EntityPlayer)t)
                 || t.getDistanceSq(x,y,z)>9 || SpinThrow.alreadyHeld(t)) {
             thrown=null;
             return;
@@ -145,7 +209,7 @@ final class BrolyGrab {
         place(t,hit.travel,end ? 0 : Math.min(SPEED,THROW-distance));
         if (!end) return;
         thrown=null;
-        if (hit.wall) impact(t,hit,damage*.9F);
+        if (hit.wall) impact(t,hit,damage*.9F,false);
     }
 
     private void velocity(EntityLivingBase t,double speed) {
@@ -169,7 +233,7 @@ final class BrolyGrab {
         velocity(t,next);
     }
 
-    private void impact(EntityLivingBase t,Contact hit,float amount) {
+    private void impact(EntityLivingBase t,Contact hit,float amount,boolean rockSlam) {
         DbeMobEntity npc=t instanceof DbeMobEntity ? (DbeMobEntity)t : null;
         if (npc!=null) npc.reaction.driveReaction(false);
         EntityPlayer p=t instanceof EntityPlayer ? (EntityPlayer)t : null;
@@ -179,13 +243,15 @@ final class BrolyGrab {
         // passive defense, armor and hurt immunity stay on the normal mob path.
         if (p!=null && p.isBlocking()) p.clearItemInUse();
         if (blocking) dbc.setBlocking(0);
+        double before = p == null ? 0 : CombatRules.vitality(p);
         boolean hurt;
         try {
-            hurt=t.attackEntityFrom(new HitResponse.Strike(mob,t),amount);
+            hurt=TitanBattle.hit(t,new HitResponse.Strike(mob,t),amount);
         } finally {
             if (blocking && p.isEntityAlive() && dbc.getBlocking()==0) dbc.setBlocking(1);
         }
-        DbeKiImpact.terrain(t,false,hit.nx,hit.nz);
+        DbeKiImpact.terrain(t,false,hit.nx,hit.nz,rockSlam);
+        if (p != null && CombatRules.vitality(p) < before) mob.ki.landedMelee();
         if (hurt) {
             if (npc!=null && npc.isEntityAlive()) npc.reaction.driveReaction(true);
             mob.mind.connected(t);
@@ -203,9 +269,13 @@ final class BrolyGrab {
     // Continuous X/Z slab test. The enclosing sweep is only the broad phase:
     // a diagonal drive must miss a block beside its path, even at throw speed.
     private Contact sweep(EntityLivingBase t,double step) {
-        Contact result=new Contact(step);
         AxisAlignedBB box=t==mob ? mob.boundingBox :
             t.boundingBox.getOffsetBoundingBox(x-t.posX,y-t.posY,z-t.posZ);
+        return sweep(t,box,dx,dz,step);
+    }
+
+    private Contact sweep(EntityLivingBase t,AxisAlignedBB box,double dx,double dz,double step) {
+        Contact result=new Contact(step);
         AxisAlignedBB area=box.addCoord(dx*step,0,dz*step);
         int x0=MathHelper.floor_double(area.minX), x1=MathHelper.floor_double(area.maxX);
         int z0=MathHelper.floor_double(area.minZ), z1=MathHelper.floor_double(area.maxZ);

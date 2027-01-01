@@ -20,8 +20,8 @@ public class DbeGoku extends DbeMobEntity {
         .aggressive(true)
         .teleport(true)
         .attacks(new byte[] { 1, 3 }, new byte[] { 2 })
-        .aura(0x146BFF, 0x60BFFF) // 常态气焰的蓝色外焰与亮蓝内光
-        .skills(1, 2, 3, 4, 9, 11, 12, 8, 13, 14, 15, 16, 17, 19, 20, 25)
+        .aura(0xFFFFFF)
+        .skills(1, 2, 3, 4, 9, 11, 12, 8, 13, 14, 15, 16, 17, 19, 20, 25, 35)
         // 每个气功单独配颜色（1..8）：连发/龟波/大弹蓝，气元斩黄。
         // 想改某个技能颜色只改这里，不需要动 SkillRegistry 的全局默认色。
         .skillColor(1, 2)

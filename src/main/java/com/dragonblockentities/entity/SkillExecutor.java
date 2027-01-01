@@ -1,7 +1,7 @@
 package com.dragonblockentities.entity;
 
 import com.dragonblockentities.lib.DbeLog;
-import com.dragonblockentities.skill.KiColor;
+import com.dragonblockentities.roster.LookCatalog;
 import com.dragonblockentities.skill.Skill;
 import com.dragonblockentities.skill.SkillCategory;
 import com.dragonblockentities.skill.SkillRegistry;
@@ -23,12 +23,17 @@ import net.minecraft.util.Vec3;
 public final class SkillExecutor {
 
     private final DbeMobEntity mob;
-    /** cooldown per skill id */
-    private final int[] cooldowns = new int[64];
+    private final SkillCooldowns cooldowns = new SkillCooldowns();
+    private GiantCombat stomp;
+    private KaiokenAttack kaioken;
     private Skill castSkill;
     /** 连发阶段在打的技能（蓄力段结束后 castSkill 已清空，连发还得靠它） */
     private Skill burstSkill;
     private int castTimer;
+    private long quickShotFirstUpdate;
+    private static final int SNAP_GAP = 3;
+    private int extraSnaps, snapSteps;
+    private double swayX, swayZ;
     private int shotsLeft;
     private int shotTimer;
     /** 距离越远，两次远程技能之间的间隔越长（参考 Ninjin 的 fireAttackRate）。 */
@@ -36,8 +41,9 @@ public final class SkillExecutor {
     /** Remaining ticks of the active beam. */
     private int waveCooldown;
     private DbeKiWave activeWave;
-    /** 元气弹：蓄力完成度（0..1），提前发射时用于伤害折扣。 */
-    private float spiritDamageFactor = 1.0F;
+    /** The visual size follows elapsed time. Damage follows the energy actually gathered. */
+    private SpiritBomb spirit;
+    private float spiritProgress;
     private double spiritHeight;
 
     // Feed the last partial step through normal collision resolution as well.
@@ -89,24 +95,48 @@ public final class SkillExecutor {
 
     void payForPursuit() {
         mob.ki.pay(SkillRegistry.TELEPORT);
-        cooldowns[SkillRegistry.TELEPORT.id] = SkillRegistry.TELEPORT.cooldownTicks;
+        cooldowns.set(SkillRegistry.TELEPORT.id, SkillRegistry.TELEPORT.cooldownTicks);
+    }
+
+    Skill ultimate() {
+        Skill original = mob.getProfile().style.ultimate;
+        if (original != SkillRegistry.SPIRIT_BOMB && original != SkillRegistry.FULL_WAVE) return original;
+        return SpiritBomb.canCast(mob, mob.getAttackTarget()) ? SkillRegistry.SPIRIT_BOMB : SkillRegistry.FULL_WAVE;
     }
 
     boolean ready(Skill skill) {
-        if (skill == null || cooldowns[skill.id] != 0) return false;
+        if (skill == null || !cooldowns.ready(skill.id)) return false;
+        if (skill == SkillRegistry.SPIRIT_BOMB || skill == SkillRegistry.FULL_WAVE) {
+            // Goku's two choices share a slot. Changing form or target cannot reset its cooldown.
+            if (skill != ultimate() || !cooldowns.ready(SkillRegistry.SPIRIT_BOMB.id)
+                    || !cooldowns.ready(SkillRegistry.FULL_WAVE.id)) return false;
+            for (int id : mob.getProfile().skills)
+                if (id == SkillRegistry.SPIRIT_BOMB.id || id == SkillRegistry.FULL_WAVE.id) return true;
+            return false;
+        }
         for (int id : mob.getProfile().skills) if (id == skill.id) return true;
         return false;
     }
 
     // Autonomous techniques pay once on successful startup. Forced test cards keep their own timing.
+    private boolean readyGiant() {
+        LookCatalog.Look look = LookCatalog.get(mob.currentModelKey());
+        return look != null && look.giant();
+    }
+
     boolean use(Skill skill) {
+        if (mob.contest != null) return false;
         EntityLivingBase target = mob.getAttackTarget();
         if (!ready(skill) || !mob.ki.canPay(skill) || isBusy() || isWaveActive()
                 || mob.isSkillSuppressed() || !CombatRules.canHit(mob, target)) return false;
         if (target instanceof EntityPlayer && !mob.duel.mayUse((EntityPlayer) target, skill)) return false;
         if (skill == SkillRegistry.AIR_SMASH && !mob.air.canHammer(target)) return false;
-        if (skill == SkillRegistry.GRAB && !mob.grab.canStart(target)) return false;
+        if (skill == SkillRegistry.GRAB && (!mob.grab.canStart(target) || readyGiant())) return false;
+        if (skill == SkillRegistry.GIANT_TOSS && (!mob.grab.canToss(target) || !GiantCombat.grounded(mob))) return false;
+        if (skill == SkillRegistry.GIANT_STOMP && (!GiantCombat.grounded(mob)
+                || !GiantCombat.grounded(target) || mob.isActionLocked())) return false;
         if (skill == SkillRegistry.BROLY_GRAB && !mob.drive.canStart(target)) return false;
+        if (skill == SkillRegistry.KAIOKEN_ATTACK && !KaiokenAttack.canStart(mob,target)) return false;
         double distance = mob.getDistanceToEntity(target);
         if (distance < skill.minRange || distance > skill.maxRange || !mob.canEntityBeSeen(target)
                 || (skill.ultimate() && !mob.ki.canLaunch(distance))) return false;
@@ -116,6 +146,7 @@ public final class SkillExecutor {
         if (skill == SkillRegistry.FLIGHT_PUNCH) rushCooldown = RUSH_COOLDOWN;
         mob.ki.pay(skill);
         playerMove = target instanceof EntityPlayer;
+        if (playerMove && skill == SkillRegistry.QUICK_SHOT) extraSnaps = chooseSnaps((EntityPlayer)target);
         // Brain selection precedes this tick's countdown. Give a three-tick windup
         // three full ticks, including after a jab that landed ten ticks earlier.
         meleeStartup = playerMove && skill.category == SkillCategory.MELEE;
@@ -127,6 +158,29 @@ public final class SkillExecutor {
     private boolean windingUpMajor() {
         return playerMove && castSkill != null && castSkill.category == SkillCategory.RANGED
             && castSkill != SkillRegistry.QUICK_SHOT;
+    }
+
+    // Only autonomous pressure gets extra shots. Re-evaluate the target before
+    // each release and leave at least one bar for a defensive response.
+    private int chooseSnaps(EntityPlayer player) {
+        int reserve = mob.ki.amount() - CombatKi.BAR;
+        PlayerRead read = mob.duel.read;
+        if (reserve < CombatKi.cost(SkillRegistry.QUICK_SHOT) || read.approaching()
+                || PlayerRead.blocking(player) || mob.mind.holdsBack()) return 0;
+        boolean opening = read.recovery() != PlayerRead.Recovery.NONE || read.backingAway() || read.crossing();
+        return opening && reserve >= CombatKi.BAR ? 2 : 1;
+    }
+
+    private boolean repeatSnap() {
+        Skill snap = SkillRegistry.QUICK_SHOT;
+        double gap = mob.getDistanceToEntity(lockedTarget);
+        if (gap < snap.minRange || gap > snap.maxRange || mob.duel.read.approaching()
+                || mob.ki.amount() < CombatKi.BAR + CombatKi.cost(snap) || !mob.ki.canPay(snap)
+                || !CombatRules.canHit(mob, lockedTarget)) return false;
+        aim = Vec3.createVectorHelper(lockedTarget.posX, lockedTarget.posY + lockedTarget.height * .6, lockedTarget.posZ);
+        if (!releaseShot(snap)) return false;
+        mob.ki.pay(snap);
+        return true;
     }
 
     void notePlayerBreak(EntityPlayer attacker) {
@@ -160,19 +214,6 @@ public final class SkillExecutor {
         return waveCooldown > 0;
     }
 
-    private double spiritAlignmentMultiplier(EntityLivingBase target) {
-        if (!(target instanceof EntityPlayer)) {
-            return 1.0D;
-        }
-        try {
-            int align = JinRyuu.JRMCore.JRMCoreH.getByte((EntityPlayer) target, "jrmcAlign");
-            align = Math.max(0, Math.min(100, align));
-            return 1.0D + (100 - align) / 100.0D * 1.5D;
-        } catch (Throwable ignored) {
-            return 1.0D;
-        }
-    }
-
     public double damageMultiplier() {
         return powerUpTicks > 0 ? 1.5D : 1.0D;
     }
@@ -186,9 +227,18 @@ public final class SkillExecutor {
     }
 
     public void cancelCast() {
-        if (castSkill == SkillRegistry.GRAB || castSkill == SkillRegistry.BROLY_GRAB) mob.grab.drop();
-        if (playerMove && lockedTarget instanceof EntityPlayer && isBusy())
-            mob.duel.interrupted((EntityPlayer)lockedTarget);
+        spirit = null;
+        stomp = null;
+        if (castSkill == SkillRegistry.GRAB && "grab".equals(mob.getCurrentAction())) mob.cancelAction();
+        if (kaioken != null && ("kaioken_attack".equals(mob.getCurrentAction()) || mob.kaiokenWave()))
+            mob.cancelAction();
+        kaioken = null;
+        if (castSkill == SkillRegistry.GRAB || castSkill == SkillRegistry.GIANT_TOSS
+                || castSkill == SkillRegistry.BROLY_GRAB) mob.grab.drop();
+        // finishCast clears castSkill before the first contact. The burst still
+        // owns that contact even though no follow-up shots have been queued yet.
+        if (playerMove && lockedTarget instanceof EntityPlayer && burstSkill != null)
+            mob.duel.interrupted((EntityPlayer)lockedTarget, burstSkill);
         aim = null;
         playerMove = warningVolley = meleeStartup = false;
         this.lockedTarget = null;
@@ -202,135 +252,227 @@ public final class SkillExecutor {
     }
 
 
-    // The server runs the entire timeline, even if no client is watching this mob.
-    public void tick() {
+    // One decision per world update, shared by the pose and the skill. A burst of
+    // catch-up ticks can otherwise send both ends of a quick shot in one frame.
+    // Allow an extra tick for jitter. Never add steps when the server is slow.
+    boolean advanceCastClock() {
+        if (castSkill == null && burstSkill == SkillRegistry.QUICK_SHOT && shotsLeft > 0)
+            return quickShotStepDue(SkillRegistry.QUICK_SHOT.castTicks + snapSteps, System.nanoTime() - quickShotFirstUpdate);
+        if (castSkill != SkillRegistry.QUICK_SHOT) return true;
+        int steps = castSkill.castTicks - castTimer;
+        long now = System.nanoTime();
+        if (steps == 0) quickShotFirstUpdate = now;
+        return quickShotStepDue(steps, now - quickShotFirstUpdate);
+    }
+
+    static boolean quickShotStepDue(int steps, long elapsedNanos) {
+        return steps < 2 || elapsedNanos >= (steps - 1L) * 50_000_000L;
+    }
+
+    // A direct step advances one logical tick. World updates also supply the pose clock.
+    public void tick() { tick(true); }
+
+    void tick(boolean advanceCast) {
+        tickCooldowns();
+        if (mob.ki.charging()) return;
+        if (mob.isSkillSuppressed() || mob.reaction.occupied() || lostTarget()) {
+            if (isBusy()) abort();
+            return;
+        }
+        // Keep cooldowns, death, interruptions and target validation live even
+        // while a fast-forwarded update is waiting for the next visible pose.
+        if (!advanceCast && burstSkill == SkillRegistry.QUICK_SHOT) return;
+        if (meleeStartup) {
+            meleeStartup = false;
+            return;
+        }
+        if (kaioken != null) {
+            tickKaioken();
+            return;
+        }
+        if (castSkill != null && castSkill.category == SkillCategory.RANGED) updateTelegraph();
+        // A completed cast can arm a burst, but never fires its second shot in the same tick.
+        if (castSkill != null && castTimer > 0) tickWindup();
+        else if (shotsLeft > 0 && burstSkill != null) tickBurst();
+        else chooseNextMove();
+    }
+
+    private void tickCooldowns() {
         if (powerUpTicks > 0) powerUpTicks--;
         if (waveCooldown > 0 && --waveCooldown == 0) {
             activeWave = null;
-            if (!mob.isAiFrozenForTest() && !mob.reaction.occupied()) {
+            if (!mob.reaction.occupied()) {
                 mob.cancelAction();
                 mob.startAction("recover", 8);
             }
         }
         if (rangedCooldown > 0) rangedCooldown--;
         if (rushCooldown > 0) rushCooldown--;
-        for (int i = 0; i < cooldowns.length; i++) if (cooldowns[i] > 0) cooldowns[i]--;
-        if (mob.ki.charging()) return;
-        if (mob.isSkillSuppressed() || mob.reaction.occupied()) {
-            if (isBusy()) abort();
+        cooldowns.tick();
+    }
+
+    private boolean lostTarget() {
+        if (!isBusy() || kaioken != null) return false;
+        Skill active = castSkill != null ? castSkill : burstSkill;
+        EntityLivingBase target = mob.getAttackTarget();
+        // Minimum range is a decision before committing. Closing the gap
+        // during a cast must not act like a successful interrupt.
+        return active == null || target != lockedTarget || target == null || !target.isEntityAlive()
+                || active == SkillRegistry.SPIRIT_BOMB && !SpiritBomb.canCast(mob, target)
+                || (!CombatRules.canHit(mob, target))
+                || mob.getDistanceToEntity(target) > active.maxRange + 8 || !mob.canEntityBeSeen(target);
+    }
+
+    private void tickKaioken() {
+        if (!kaioken.canContinue(lockedTarget)) {
+            abort();
             return;
         }
-        if (isBusy()) {
-            Skill active = castSkill != null ? castSkill : burstSkill;
-            EntityLivingBase target = mob.getAttackTarget();
-            if (target != null && target == lockedTarget && windingUpMajor() && mob.getDistanceSqToEntity(target) < 36
-                    && CombatRules.canHit(mob,target) && mob.canEntityBeSeen(target)) mob.mind.disrupted(target);
-            if (target != lockedTarget || target == null || !target.isEntityAlive()
-                    || (!mob.isAiFrozenForTest() && !CombatRules.canHit(mob, target))
-                    || (playerMove && active.category == SkillCategory.RANGED && mob.getDistanceSqToEntity(target) < 36)
-                    || mob.getDistanceToEntity(target) > active.maxRange + 8 || !mob.canEntityBeSeen(target)) {
-                abort();
-                return;
-            }
+        if (castSkill == SkillRegistry.KAIOKEN_ATTACK) {
+            int remaining = kaioken.tick(lockedTarget,castSkill.castTicks-castTimer+1);
+            if (kaioken == null) return; // interrupted inside a contact callback
+            if (remaining < 0) abort();
+            else if (remaining == 0) beginKaiokenWave();
+            else mob.setCastTimer(castTimer = remaining);
+        } else {
+            if (castTimer >= 4) aim = kaioken.aimWave(lockedTarget);
+            if (--castTimer <= 0) finishCast();
+            else mob.setCastTimer(castTimer);
         }
-        if (meleeStartup) {
-            meleeStartup = false;
+    }
+
+    private void updateTelegraph() {
+        int elapsed = castSkill.castTicks - castTimer;
+        if (elapsed >= castSkill.chargeDelay() && !mob.isChargeVisualActive()) mob.setChargeVisualActive(true);
+        // Keep the telegraph for heavy shots. A barrage aims at each hand release.
+        if (playerMove && aim == null && castSkill.lockAim(castTimer))
+            aim = Vec3.createVectorHelper(lockedTarget.posX, lockedTarget.posY + lockedTarget.height * .6, lockedTarget.posZ);
+    }
+
+    private void tickWindup() {
+        if (castSkill == SkillRegistry.BROLY_GRAB) {
+            tickBrolyGrab();
             return;
         }
-        if (castSkill != null && castSkill.category == SkillCategory.RANGED) {
-            int elapsed = castSkill.castTicks - castTimer;
-            if (elapsed >= castSkill.chargeDelay() && !mob.isChargeVisualActive()) mob.setChargeVisualActive(true);
-            // Single shots commit before release. Each barrage shot picks its own aim.
-            if (playerMove && aim == null && castSkill.lockAim(castTimer))
-                aim = Vec3.createVectorHelper(lockedTarget.posX, lockedTarget.posY + lockedTarget.height * .6, lockedTarget.posZ);
-        }
-        if (castSkill != null && castTimer > 0) {
-            if (castSkill == SkillRegistry.BROLY_GRAB) {
-                BrolyGrab.Step step = mob.drive.advance(lockedTarget, castSkill.castTicks - castTimer + 1);
-                if (step == BrolyGrab.Step.MISSED) abort();
-                else if (step == BrolyGrab.Step.FINISHED) {
-                    // Contact or a clean release already resolved the move. Never
-                    // fall through to finishCast()'s automatic melee damage.
-                    castSkill = burstSkill = null;
-                    lockedTarget = null;
-                    playerMove = false;
-                    castTimer = 0;
-                    mob.setCastTimer(0);
-                    mob.setCasting(false,-1);
-                } else if (--castTimer <= 0) abort();
-                else mob.setCastTimer(castTimer);
-                return;
-            }
-            if (castSkill == SkillRegistry.FLIGHT_PUNCH && !mob.air.punchStep(lockedTarget, castSkill.castTicks - castTimer)) {
-                abort();
-                return;
-            }
-            if (castSkill.id == 9) {
-                // 元气弹：先升空，再悬浮蓄力；敌人近身 3 格时提前放。
-                EntityLivingBase t = mob.getAttackTarget();
-                if (!playerMove && t != null && t.isEntityAlive() && mob.getDistanceToEntity(t) <= 3.0F
-                        && castTimer < castSkill.castTicks - 20) {
-                    finishCast();
-                    return;
-                }
-            }
-            if (castSkill == SkillRegistry.GRAB) {
-                if (!mob.grab.advance(lockedTarget, castSkill.castTicks - castTimer + 1)) {
-                    abort();
-                    return;
-                }
-            } else if (castTimer == 2 && castSkill.category == SkillCategory.MELEE) CombatSounds.swing(mob, false);
-            if (--castTimer <= 0) {
-                finishCast();
-            } else {
-                mob.setCastTimer(castTimer);
-            }
+        if (castSkill == SkillRegistry.SPIRIT_BOMB && gatherOrRelease()) return;
+        if (castSkill.category == SkillCategory.MELEE && !advanceMelee()) {
+            abort();
             return;
         }
-        // ② 发射段：连发在这里逐发打出
-        if (shotsLeft > 0 && burstSkill != null) {
-            shotTimer--;
-            // Each follow-up has its own windup and a fixed line of attack. The
-            // player can leave the hit zone after seeing the shoulder or hip turn.
-            if (playerMove && burstSkill == SkillRegistry.MELEE_COMBO && shotsLeft == 2 && !knee && shotTimer == 5)
-                closingHook = mob.getDistanceToEntity(lockedTarget) > 1.55;
-            if (burstSkill == SkillRegistry.MELEE_COMBO && shotsLeft == 1 && shotTimer == 6) planEnder();
-            if (burstSkill == SkillRegistry.MELEE_COMBO && shotTimer == nextTell()) {
-                boolean last = shotsLeft == 1;
-                String clip = last ? ender : knee ? "air_knee" : closingHook ? "burst_hook" : "body_hook";
-                int duration = last ? enderTell + 8 : 8;
-                if (playerMove && !mob.prepareFollowUp(lockedTarget, !last && !knee)) {
-                    abort();
-                    return;
-                }
-                if (!mob.startAction(clip, duration)) {
-                    abort();
-                    return;
-                }
-                if (!last && knee) mob.stepIntoKnee(lockedTarget);
+        if (--castTimer <= 0) {
+            finishCast();
+        } else {
+            mob.setCastTimer(castTimer);
+        }
+    }
+
+    private void tickBrolyGrab() {
+        BrolyGrab.Step step = mob.drive.advance(lockedTarget, castSkill.castTicks - castTimer + 1);
+        if (step == BrolyGrab.Step.MISSED) abort();
+        else if (step == BrolyGrab.Step.FINISHED) {
+            // Contact or a clean release already resolved the move. Never
+            // fall through to finishCast()'s automatic melee damage.
+            castSkill = burstSkill = null;
+            lockedTarget = null;
+            playerMove = false;
+            castTimer = 0;
+            mob.setCastTimer(0);
+            mob.setCasting(false,-1);
+        } else if (--castTimer <= 0) abort();
+        else mob.setCastTimer(castTimer);
+    }
+
+    /** Returns true if an approaching foe forced an early release. */
+    private boolean gatherOrRelease() {
+        EntityLivingBase target = mob.getAttackTarget();
+        if (!playerMove && target != null && target.isEntityAlive() && mob.getDistanceToEntity(target) <= 3.0F
+                && castTimer < castSkill.castTicks - 20) {
+            finishCast();
+            return true;
+        }
+        spirit.gather(mob, lockedTarget);
+        return false;
+    }
+
+    private boolean advanceMelee() {
+        if (castSkill == SkillRegistry.DRUNKEN_FIST && lockedTarget != null) {
+            if (castTimer >= 6 && mob.onGround && EscapeRoute.safeStep(mob, swayX, 0, swayZ, true)) {
+                mob.moveInFlight(swayX, -.001, swayZ);
+            } else if (castTimer == 5) {
+                mob.cancelAction();
+                if (!mob.startAction("cross_punch", 14)) return false;
                 mob.commitStrike(lockedTarget);
             }
-            if (playerMove && burstSkill == SkillRegistry.MELEE_COMBO && shotsLeft == 2 && !knee
-                    && shotTimer > 0 && shotTimer <= (closingHook ? 4 : 3)
-                    && !mob.stepIntoHook(lockedTarget, closingHook, shotTimer)) {
-                abort();
-                return;
-            }
-            if (shotTimer == 1 && burstSkill.category == SkillCategory.MELEE) CombatSounds.swing(mob, false);
-            if (shotTimer <= 0) {
-                if (burstSkill.category == SkillCategory.MELEE) {
-                    if (!meleeStrike(burstSkill)) return;
-                } else {
-                    releaseShot(burstSkill);
-                }
-                shotsLeft--;
-                shotTimer = Math.max(1, burstSkill.shotInterval);
-                if (shotsLeft <= 0) { burstSkill = null; lockedTarget = null; }
+        }
+        if (playerMove && (castSkill == SkillRegistry.FLIGHT_PUNCH || castSkill == SkillRegistry.MELEE_COMBO
+                || castSkill == SkillRegistry.MELEE_HEAVY || castSkill == SkillRegistry.PUSH_KICK
+                || castSkill == SkillRegistry.UPPERCUT || castSkill == SkillRegistry.SWEEP))
+            mob.followSkillStrike(lockedTarget, castTimer);
+        if (castSkill == SkillRegistry.FLIGHT_PUNCH && !mob.air.punchStep(lockedTarget, castSkill.castTicks - castTimer))
+            return false;
+        if (castSkill == SkillRegistry.GIANT_STOMP)
+            return stomp != null && stomp.tick(mob, castSkill.castTicks - castTimer + 1, damageMultiplier());
+        if (castSkill == SkillRegistry.GRAB || castSkill == SkillRegistry.GIANT_TOSS)
+            return mob.grab.advance(lockedTarget, castSkill.castTicks - castTimer + 1);
+        if (castTimer == 2) CombatSounds.swing(mob, false);
+        return true;
+    }
+
+    private void tickBurst() {
+        if (burstSkill == SkillRegistry.QUICK_SHOT) {
+            snapSteps++;
+            if (--shotTimer <= 0) {
+                shotsLeft = repeatSnap() ? shotsLeft - 1 : 0;
+                shotTimer = SNAP_GAP;
+                if (shotsLeft == 0) { burstSkill = null; lockedTarget = null; }
             }
             return;
         }
+        shotTimer--;
+        if (burstSkill == SkillRegistry.MELEE_COMBO && !advanceCombo()) {
+            abort();
+            return;
+        }
+        if (shotTimer == 1 && burstSkill.category == SkillCategory.MELEE) CombatSounds.swing(mob, false);
+        if (shotTimer <= 0) {
+            if (burstSkill.category == SkillCategory.MELEE) {
+                if (!meleeStrike(burstSkill)) return;
+            } else if (releaseShot(burstSkill)) {
+                mob.markKiRelease(burstSkill);
+            }
+            shotsLeft--;
+            shotTimer = Math.max(1, burstSkill.shotInterval);
+            if (shotsLeft <= 0) { burstSkill = null; lockedTarget = null; }
+        }
+    }
 
-        if (mob.isAiFrozenForTest() || mob.isActionLocked() || isWaveActive() || mob.reaction.underBeam()) return;
+    private boolean advanceCombo() {
+        // Each follow-up has its own windup and a fixed line of attack. The
+        // player can leave the hit zone after seeing the shoulder or hip turn.
+        if (playerMove && shotsLeft == 2 && !knee && shotTimer == 5)
+            closingHook = mob.getDistanceToEntity(lockedTarget) > 1.55;
+        if (shotsLeft == 1 && shotTimer == 6) planEnder();
+        if (shotTimer == nextTell()) {
+            boolean last = shotsLeft == 1;
+            String clip = last ? ender : knee ? "air_knee" : closingHook ? "burst_hook" : "body_hook";
+            int duration = last ? enderTell + 8 : 8;
+            if (playerMove && !mob.prepareFollowUp(lockedTarget, !last && !knee)) return false;
+            if (!mob.startAction(clip, duration)) return false;
+            if (!last && knee) mob.stepIntoKnee(lockedTarget);
+            mob.commitStrike(lockedTarget);
+        }
+        if (playerMove && shotTimer < nextTell()
+                && !"air_hammer".equals(mob.getCurrentAction())) mob.followSkillStrike(lockedTarget, shotTimer);
+        if (playerMove && shotsLeft == 2 && !knee
+                && shotTimer > 0 && shotTimer <= (closingHook ? 4 : 3)
+                && !mob.stepIntoHook(lockedTarget, closingHook, shotTimer)) return false;
+        return true;
+    }
+
+    private void chooseNextMove() {
+        if (mob.isActionLocked() || isWaveActive() || mob.reaction.underBeam()) return;
+        if (mob.brain().state()==NpcBrain.State.SUPPORT) return;
+        if (mob.getProfile().role.ordinary()) return;
         EntityLivingBase foe = mob.getAttackTarget();
         if (foe instanceof EntityPlayer) {
             double gap = mob.getDistanceToEntity(foe);
@@ -338,6 +480,7 @@ public final class SkillExecutor {
             // The previous action can expire between brain.tick() and this tick.
             // Re-evaluate the shot before spending the same opening on movement.
             boolean approaching = state == NpcBrain.State.CHASE || state == NpcBrain.State.FLY;
+            if (approaching && mob.pursuit.chasingRunner(foe)) return;
             if ((state == NpcBrain.State.RANGED || approaching) && canQuickShot(foe, gap)
                     && use(SkillRegistry.QUICK_SHOT)) {
                 mob.duel.read.pressed();
@@ -351,7 +494,11 @@ public final class SkillExecutor {
                 return;
             }
         }
-        if (mob.ki.ultimateReady() || --decisionTimer <= 0) {
+        // The brain has already committed to a firing lane or a refill.
+        // Don't wait for the next periodic scan to act on that decision.
+        NpcBrain.State plan = mob.brain().state();
+        if (plan == NpcBrain.State.RANGED || plan == NpcBrain.State.CHARGE
+                || mob.ki.ultimateReady() || --decisionTimer <= 0) {
             decisionTimer = 6;
             decide();
         } else if (rushCooldown == 0 && mob.air.active() && mob.brain().state() == NpcBrain.State.FLY
@@ -381,6 +528,11 @@ public final class SkillExecutor {
 
     boolean rangedReady() { return rangedCooldown == 0 && !isBusy() && !isWaveActive(); }
 
+    boolean coverShot(EntityPlayer target) {
+        if(rangedCooldown>0 || target!=mob.getAttackTarget() || mob.reaction.underBeam()) return false;
+        return use(SkillRegistry.QUICK_SHOT) || use(SkillRegistry.KI_BARRAGE);
+    }
+
     boolean canQuickShot(EntityLivingBase target, double distance) {
         return rangedCooldown == 0 && !mob.isActionLocked() && !mob.isSkillSuppressed()
                 && !isBusy() && !isWaveActive() && !mob.reaction.occupied() && !mob.reaction.holdingGround()
@@ -388,15 +540,17 @@ public final class SkillExecutor {
     }
 
     boolean tryFlightPunch(EntityLivingBase target, double gap) {
+        if (mob.pursuit.inFlightApproach(target)) return false;
         Skill punch = SkillRegistry.FLIGHT_PUNCH;
         if (!(target instanceof EntityPlayer) || !mob.air.active() || gap < punch.minRange || gap > punch.maxRange
                 || rushCooldown > 0 || mob.isActionLocked() || mob.scriptedMode() != 0 || mob.reaction.occupied()
-                || target.hurtTime > 0 || mob.duel.closingIn() || mob.duel.read.crossing()
+                || target.hurtTime > 0 || mob.duel.closingIn() || mob.duel.read.crossing() || mob.pursuit.starting(target)
                 || !mob.mind.wantsPursuit() || PlayerRead.blocking((EntityPlayer)target)) return false;
         return use(punch);
     }
 
     boolean tryDrive(EntityLivingBase target, double gap) {
+        if (mob.getProfile().role.ordinary() || mob.air.active()) return false;
         if (!(target instanceof EntityPlayer) || gap < 2.35 || gap > 3.8 || rushCooldown > 0
                 || mob.isActionLocked() || mob.isSkillSuppressed() || isBusy() || isWaveActive()
                 || mob.scriptedMode() != 0 || mob.reaction.occupied() || mob.reaction.holdingGround()
@@ -428,6 +582,17 @@ public final class SkillExecutor {
         if (dist > 64) return;
         // Give the opponent two seconds to react to the aura before spending all five bars.
         if (dist >= 16 && mob.ki.showingPower()) return;
+        if ((state == NpcBrain.State.CHASE || state == NpcBrain.State.FLY)
+                && mob.pursuit.speed(target) > .55 && mob.mind.wantsPursuit() && !mob.mind.holdsBack()) return;
+        // Reaching a Titan's surface takes priority over starting a charge
+        // at the (often much larger) distance to its centre.
+        if (state == NpcBrain.State.FLY && TitanBattle.match(mob, target) && TitanBattle.qualifies(mob)) {
+            if (TitanBattle.reach(mob, target) >= 14 && rangedCooldown == 0) {
+                Skill shot = mob.duel.ranged(target, dist);
+                if (shot != null && mob.ki.canPay(shot)) use(shot);
+            }
+            return;
+        }
         if (mob.ki.tryCharge(target, dist) || state == NpcBrain.State.CHARGE && !mob.ki.ultimateReady()) return;
         boolean player = target instanceof EntityPlayer;
         if (player && !mob.duel.open((EntityPlayer)target)) return;
@@ -442,28 +607,34 @@ public final class SkillExecutor {
     }
 
     public void cast(Skill skill) {
+        if ((mob.getProfile().role.ordinary() || mob.getProfile().role == CombatRole.ROSHI)
+                && !ready(skill)) return;
+        if (mob.contest != null) return;
         if (skill == null) return;
-        if (skill == SkillRegistry.GRAB || skill == SkillRegistry.BROLY_GRAB || skill == SkillRegistry.FLIGHT_PUNCH
-                || skill.ultimate() && !mob.isAiFrozenForTest()) use(skill);
+        if (skill == SkillRegistry.KAIOKEN_ATTACK || skill == SkillRegistry.GIANT_TOSS || skill == SkillRegistry.GIANT_STOMP
+                || skill == SkillRegistry.GRAB || skill == SkillRegistry.BROLY_GRAB || skill == SkillRegistry.FLIGHT_PUNCH
+                || skill.ultimate()) use(skill);
         else beginCast(skill);
     }
 
     private void beginCast(Skill skill) {
         if (skill == null || mob.worldObj.isRemote || mob.grab.held()
                 || isBusy() || isWaveActive() || mob.reaction.occupied()) return;
+        if (skill == SkillRegistry.SPIRIT_BOMB && !SpiritBomb.canCast(mob, mob.getAttackTarget())) return;
         playerMove = warningVolley = meleeStartup = false;
         aim = null;
         this.lockedTarget = mob.getAttackTarget();
         this.castSkill = skill;
         this.burstSkill = skill;
         this.castTimer = Math.max(1, skill.castTicks);
+        extraSnaps = snapSteps = 0;
         // 连发不在蓄力阶段打：蓄力走完（finishCast）才打第一发，剩下的交给 tick() 的发射段
         this.shotsLeft = 0;
         this.burstShotIndex = 0;
         this.closingHook = false;
         this.shotTimer = Math.max(1, skill.shotInterval);
-        this.spiritDamageFactor = 1.0F;
-        if (skill.id == 9) {
+        if (skill == SkillRegistry.SPIRIT_BOMB) {
+            spirit = new SpiritBomb();
             this.spiritHeight = mob.posY + 4.5D;
         }
         // CN: 先确认动作能启动，再写冷却；启动失败不能白白吃冷却。
@@ -477,7 +648,8 @@ public final class SkillExecutor {
         // 否则会站着播待机动作却已经开始读气功。
         // A player-facing melee cast skips its first countdown tick (meleeStartup).
         // Keep the throw's post-release rotation on the same clock as its last spin.
-        int startup = (skill == SkillRegistry.GRAB || skill == SkillRegistry.BROLY_GRAB)
+        int startup = (skill == SkillRegistry.KAIOKEN_ATTACK || skill == SkillRegistry.GIANT_TOSS || skill == SkillRegistry.GIANT_STOMP
+                || skill == SkillRegistry.GRAB || skill == SkillRegistry.BROLY_GRAB)
                 && lockedTarget instanceof EntityPlayer ? 1 : 0;
         if (!mob.startAction(skill.animation, Math.max(1, skill.animTicks + startup))) {
             cancelCast();
@@ -485,18 +657,26 @@ public final class SkillExecutor {
         }
         if (skill.category == SkillCategory.MELEE && lockedTarget != null) {
             mob.commitStrike(lockedTarget);
-            if (skill == SkillRegistry.GRAB) mob.grab.begin();
+            if (skill == SkillRegistry.GRAB || skill == SkillRegistry.GIANT_TOSS) mob.grab.begin();
+            if (skill == SkillRegistry.DRUNKEN_FIST) {
+                double x = lockedTarget.posX - mob.posX, z = lockedTarget.posZ - mob.posZ;
+                double scale = (mob.getRNG().nextBoolean() ? .14 : -.14) / Math.max(.1, Math.hypot(x, z));
+                swayX = z * scale;
+                swayZ = -x * scale;
+            }
+            if (skill == SkillRegistry.GIANT_STOMP) stomp = new GiantCombat(mob);
             if (skill == SkillRegistry.BROLY_GRAB) mob.drive.begin();
+            if (skill == SkillRegistry.KAIOKEN_ATTACK) kaioken = new KaiokenAttack(mob);
             if (lockedTarget instanceof EntityPlayer) mob.resetJab();
         }
-        this.cooldowns[skill.id] = skill.cooldownTicks;
+        cooldowns.set(skill.id, skill.cooldownTicks);
         mob.setCasting(true, skill.id);
         mob.setChargeVisualActive(skill.category == SkillCategory.RANGED && skill.chargeDelay() == 0);
         if (skill.category == SkillCategory.RANGED) {
             // 40 tick 起步，20 格外约 80 tick，再加 0~20 随机错开。
             rangedCooldown = 40 + (int) Math.min(60.0D, mob.getDistanceToEntity(mob.getAttackTarget() == null ? mob : mob.getAttackTarget()) * 2.0D)
                 + mob.getRNG().nextInt(21);
-            if (skill.id == 9) {
+            if (skill == SkillRegistry.SPIRIT_BOMB) {
                 rangedCooldown += 80;
             }
         }
@@ -514,12 +694,30 @@ public final class SkillExecutor {
         }
     }
 
+    // The rush already paid. Switch the synced skill so the regular two-hand
+    // charge, sound, collision and channel use Goku's Kamehameha profile.
+    private void beginKaiokenWave() {
+        Skill wave = SkillRegistry.KI_WAVE;
+        mob.cancelAction();
+        if (!mob.startAction("kaioken_kame", KaiokenAttack.CHARGE_TICKS + wave.animTicks - wave.castTicks + 1)) {
+            abort();
+            return;
+        }
+        aim = null;
+        castSkill = wave;
+        castTimer = KaiokenAttack.CHARGE_TICKS;
+        mob.setCastTimer(castTimer);
+        mob.setCasting(true, wave.id);
+        mob.setChargeVisualActive(true);
+    }
+
     private void finishCast() {
         Skill skill = castSkill;
-        if (skill != null && skill.id == 9) {
-            // 蓄力越久伤害越高；3 格内提前放会打折。
+        if (skill == SkillRegistry.SPIRIT_BOMB) {
+            if (spirit == null || !SpiritBomb.canCast(mob, lockedTarget)) { abort(); return; }
+            // Keep the early-release orb visible. This floor adds no damage.
             float progress = 1.0F - (float) castTimer / Math.max(1, skill.castTicks);
-            this.spiritDamageFactor = Math.max(0.15F, Math.min(1.0F, progress));
+            spiritProgress = Math.max(0.15F, Math.min(1.0F, progress));
         }
         castSkill = null;
         mob.setCasting(false, -1);
@@ -533,19 +731,28 @@ public final class SkillExecutor {
             return;
         }
         // 蓄力段结束 = 动画里"前推发射"的那一帧：这里打第一发
-        if (skill == SkillRegistry.GRAB) {
+        boolean fired = false;
+        if (skill == SkillRegistry.GIANT_STOMP) {
+            stomp = null; // the travelling wave already resolved its own contacts
+        } else if (skill == SkillRegistry.GRAB || skill == SkillRegistry.GIANT_TOSS) {
             mob.grab.release(lockedTarget, skill.damageScale * damageMultiplier());
         } else if (skill.category == SkillCategory.MELEE) {
             if (!meleeStrike(skill)) return;
         } else {
-            releaseShot(skill);
+            fired = releaseShot(skill);
+            spirit = null;
+            kaioken = null;
         }
-        // The skill defines the whole volley. Its first shot has just fired.
-        // Mood affects selection, never the configured count or spacing.
+        // Ordinary volleys keep their skill-defined count. The short harassment
+        // follow-ups fit inside the original nineteen-tick hand animation.
         if (skill == SkillRegistry.MELEE_COMBO)
             knee = playerMove && mob.air.active() && mob.getDistanceToEntity(lockedTarget) <= 1.5;
         shotsLeft = Math.max(0, skill.shots - 1);
         shotTimer = Math.max(1, skill.shotInterval);
+        if (skill == SkillRegistry.QUICK_SHOT && fired) {
+            shotsLeft = extraSnaps;
+            shotTimer = SNAP_GAP;
+        }
         if (shotsLeft == 0) { burstSkill = null; lockedTarget = null; }
         if (skill.category == SkillCategory.RANGED) {
             // CN: 从真正发射这一刻开始算长冷却，避免上一发还在飞就接下一发。
@@ -554,14 +761,15 @@ public final class SkillExecutor {
             int dist = t == null ? 0 : (int) mob.getDistanceToEntity(t);
             int delay = 42 + Math.min(30, dist) + mob.getRNG().nextInt(16);
             rangedCooldown = Math.max(rangedCooldown, playerMove ? delay : mob.mind.volleyDelay(delay));
-            if (skill.id == 9) {
+            if (skill == SkillRegistry.SPIRIT_BOMB) {
                 rangedCooldown += 100;
             }
         }
-        if (skill.id == 9) {
+        if (skill == SkillRegistry.SPIRIT_BOMB) {
             // 元气弹的蓄力动作是 300 tick 的循环；提前/正常发射后必须立刻结束，
             // 否则 NPC 会落地后一直播蓄力动作。
             mob.cancelAction();
+            mob.startAction("ki_press_throw", 12);
             // 发射后先在空中飞一会，不要立刻掉下去。
             mob.recoverSpiritBomb(50);
         } else if (skill.category == SkillCategory.RANGED && !mob.onGround) {
@@ -572,9 +780,12 @@ public final class SkillExecutor {
                 mob.startSpiritHover(40);
             }
         }
+        // The Spirit Bomb changes clips on release. Stamp the throwing clip,
+        // never the discarded charge, and only after a successful world spawn.
+        if (fired) mob.markKiRelease(skill);
     }
     private void applySelfBuff(Skill skill) {
-        if (skill.id == 8) { // zanzoken
+        if (skill == SkillRegistry.TELEPORT) { // zanzoken
             mob.teleportBehindTarget();
         }
     }
@@ -608,7 +819,15 @@ public final class SkillExecutor {
 
     // Launch pursuit and ordinary dashes consume the same movement cooldown.
     boolean startPursuitDash(String clip) {
-        if (rushCooldown > 0 || isBusy() || isWaveActive() || !mob.air.active()
+        return mob.air.active() && beginDash(clip);
+    }
+
+    boolean startReadDash() {
+        return (mob.air.active() || mob.onGround) && beginDash("flank_dash");
+    }
+
+    private boolean beginDash(String clip) {
+        if (rushCooldown > 0 || isBusy() || isWaveActive()
                 || !mob.startAction(clip, 7)) return false;
         rushCooldown = RUSH_COOLDOWN;
         mob.soundRush(false);
@@ -617,8 +836,13 @@ public final class SkillExecutor {
 
     /** Dash as a gap closer: hop forward when the target sits in the rush window. */
     boolean tryRush(double dist, EntityLivingBase target, boolean pursuit) {
+        if (mob.getProfile().role.ordinary()) return false;
+        if (!pursuit && (mob.pursuit.movedThisTick() || mob.pursuit.speed(target) > .55
+                || mob.pursuit.starting(target) && !wantsIntercept(target,dist))) return false;
         if (rushCooldown > 0 || target instanceof EntityPlayer && mob.duel.read.approaching()) return false;
         if (mob.isActionLocked() || !mob.canEntityBeSeen(target)) return false;
+        // Never spend a forward dash on the floor directly below a high target.
+        if (!pursuit && mob.duel.aboveGroundReach(target)) return false;
         boolean intercept = !pursuit && wantsIntercept(target, dist);
         if (dist < (pursuit || intercept ? 3.3 : RUSH_MIN_RANGE) || dist > RUSH_MAX_RANGE) return false;
         if (mob.air.active()) {
@@ -655,14 +879,20 @@ public final class SkillExecutor {
         double attack = mob.getEntityAttribute(SharedMonsterAttributes.attackDamage).getAttributeValue();
         float dmg = (float) (attack * skill.damageScale * damageMultiplier());
         boolean finisher = skill.id == SkillRegistry.MELEE_COMBO.id && shotsLeft == 1;
-        float before = target instanceof EntityPlayer ? CombatRules.vitality((EntityPlayer) target) : target.getHealth();
-        HitResponse.Strike strike = new HitResponse.Strike(mob, target);
-        boolean hit = target.attackEntityFrom(strike, finisher ? dmg * 1.6F : dmg);
-        float after = target instanceof EntityPlayer ? CombatRules.vitality((EntityPlayer) target) : target.getHealth();
+        double before = target instanceof EntityPlayer ? CombatRules.vitality((EntityPlayer) target) : target.getHealth();
+        // The middle hit can be a hook or a knee. The stage, not its animation,
+        // determines whether it can interrupt a player or start a launch.
+        HitResponse.Strike strike = new HitResponse.Strike(mob, target, skill == SkillRegistry.MELEE_COMBO && !finisher);
+        boolean hit = strike.melee(target, finisher ? dmg * 1.6F : dmg);
+        double after = target instanceof EntityPlayer ? CombatRules.vitality((EntityPlayer) target) : target.getHealth();
         if (after < before) {
             if (!strike.blocked && playerMove) {
                 mob.mind.connected(target);
-                if (skill == SkillRegistry.MELEE_COMBO && !finisher)
+                // Recovery overlaps the descent. Keep the regular penalty for
+                // a missed/blocked rush and leave technique cooldowns alone.
+                if (skill == SkillRegistry.FLIGHT_PUNCH && target instanceof EntityPlayer)
+                    mob.duel.shortenRecovery((EntityPlayer)target, 13);
+                if (skill == SkillRegistry.MELEE_COMBO && !finisher && !strike.resisted)
                     mob.footwork.start((EntityPlayer) target, shotsLeft == 2 ? 6 : 5);
             }
             boolean strong = finisher || skill.shots == 1;
@@ -672,7 +902,7 @@ public final class SkillExecutor {
             byte kind = strike.blocked ? DbeKiImpact.GUARD : strong ? DbeKiImpact.HEAVY : DbeKiImpact.LIGHT;
             DbeKiImpact.contact(mob, target, kind, height);
         }
-        if (playerMove && (after >= before || !target.isEntityAlive())) {
+        if (playerMove && (after >= before || strike.blocked || !target.isEntityAlive())) {
             if (target instanceof EntityPlayer && target.isEntityAlive()) {
                 cancelCast();
                 mob.duel.resisted((EntityPlayer) target);
@@ -680,6 +910,7 @@ public final class SkillExecutor {
             } else abort();
             return false;
         }
+        if (mob.getProfile().role.ordinary()) return hit;
         if (playerMove && after < before && !strike.blocked && target instanceof EntityPlayer) {
             boolean end = finisher || skill.shots == 1;
             // Keep the original recovery on aerial openers and launchers.
@@ -713,102 +944,30 @@ public final class SkillExecutor {
         }
         return true;
     }
-    private void releaseShot(Skill skill) {
-        MobProfile p = mob.getProfile();
+
+    private boolean releaseShot(Skill skill) {
         EntityLivingBase target = mob.getAttackTarget();
-        // CN: 元气弹固定白蓝；其它技能=生物技能色 > 技能默认色 > 生物 attackColors[0]。
-        // EN: Spirit Bomb is always white/blue; others: mob skill colour > skill default > attackColors[0].
-        int colorIdx;
-        if (skill.id == 9) {
-            colorIdx = 2;
-        } else {
-            colorIdx = p.colorForSkill(skill.id, -1);
-            if (colorIdx <= 0) {
-                colorIdx = skill.kiColor > 0 ? skill.kiColor : (p.attackColors.length > 0 ? p.attackColors[0] : 2);
-            }
-        }
-
-        double attack = mob.getEntityAttribute(SharedMonsterAttributes.attackDamage).getAttributeValue();
-        double scale = skill.damageScale * damageMultiplier();
-        if (skill.id == 9) {
-            scale *= spiritDamageFactor;
-        }
-        // The four-point floor for major moves would overpower a light shot on low-stat NPCs.
-        boolean lightShot = skill == SkillRegistry.QUICK_SHOT;
-        float dmg = (float) Math.max(lightShot ? 0.0D : 4.0D, attack * scale);
-        if (warningVolley) dmg *= .5F;
-        if (skill.id == 9) {
-            // CN: DBC 善恶值越低（越恶）元气弹伤害越高，最多 2.5 倍。
-            // EN: Lower DBC alignment (more evil) → stronger Spirit Bomb, up to 2.5x.
-            dmg *= spiritAlignmentMultiplier(target);
-        }
-
-        Vec3 look = mob.getLook(1.0F);
-        double offset = mob.width + 0.6D;
-        double x = mob.posX + look.xCoord * offset;
-        double y = mob.posY + mob.height * 0.55D;
-        double z = mob.posZ + look.zCoord * offset;
-        if (skill.id == 9) {
-            x = mob.posX;
-            y = mob.posY + mob.height + 3 + spiritDamageFactor * 5.5;
-            z = mob.posZ;
-        }
-
+        float damage = shotDamage(skill);
         if (skill.beam) {
             int channel = Math.max(10, skill.animTicks - skill.castTicks);
-            DbeKiWave wave = new DbeKiWave(mob.worldObj);
-            wave.setVisualSkillId(skill.id);
-            wave.setSpiral(skill.spiral());
-            wave.setup(mob, target, skill.orbSize * 0.62F, dmg, KiColor.rgb(colorIdx), 0xFFFFFF, channel, aim);
-            if (!mob.worldObj.spawnEntityInWorld(wave)) return;
-            CombatSounds.fire(mob, skill);
-            // 光柱寿命内禁止开始下一个气功/连发/爆气，避免波还没消失就续下一套。
-            this.waveCooldown = channel;
-            this.activeWave = wave;
-            DbeLog.debug("wave: {} channel={}t target={} dist={}", skill.name,
-                Integer.valueOf(channel),
-                target == null ? "null" : target.getCommandSenderName(),
-                Double.valueOf(target == null ? 0.0D : mob.getDistanceToEntity(target)));
-            return;
+            DbeKiWave wave = ProjectileRelease.beam(mob, target, skill, aim, damage, channel);
+            if (wave == null) return false;
+            // Do not lock the next action if a world hook rejected the beam.
+            waveCooldown = channel;
+            activeWave = wave;
+            return true;
         }
-        DbeKiBlast blast = new DbeKiBlast(mob.worldObj);
-        if (skill == SkillRegistry.KI_BARRAGE) blast.markBarrage();
-        // 连发气功有两段渐进追踪；其他气功弹保持直线。
-        int homingTurns = skill.id == 1 && !playerMove ? 2 : 0;
-        // 霰弹枪式圆形散布，不是顺着左到右扫射。
-        float spread = skill.shots > 1 ? 0.12F : 0.0F;
-        if (target != null) {
-            DbeLog.debug("aim {} targetEye={} mobEye={} dist={}", skill.name,
-                Double.valueOf(target.posY + target.getEyeHeight()),
-                Double.valueOf(mob.posY + mob.height * 0.55D),
-                Double.valueOf(mob.getDistanceToEntity(target)));
-        }
-        float shotSize = skill.orbSize;
-        if (skill.id == 9) {
-            // 发射大小跟当前蓄力进度走：半途发射就是一颗较小的元气弹。
-            float charge = Math.max(0.15F, Math.min(1.0F, spiritDamageFactor));
-            shotSize = (.12F + 6.48F * (float) Math.pow(charge, 1.3D)) / .88F;
-        }
-        if (skill.id == 1) {
-            double side = burstShotIndex++ % 2 == 0 ? .28 : -.28;
-            x += look.zCoord * side;
-            z -= look.xCoord * side;
-        }
-        blast.setup(mob, target, x, y, z, shotSize, KiColor.rgb(colorIdx), KiColor.rgb(colorIdx),
-            dmg, skill.orbSpeed, lightShot ? .06F : .4F, false, homingTurns, spread, aim);
-        if (skill.id == 4) {
-            blast.setDisc(true);
-        }
-        if (skill.id == 9) {
-            blast.setSpirit(true);
-        }
-        // Direction is already randomized inside a circular cone in setup().
-        if (!mob.worldObj.spawnEntityInWorld(blast)) return;
-        CombatSounds.fire(mob, skill);
+        if (skill == SkillRegistry.KI_BARRAGE) burstShotIndex++;
+        return ProjectileRelease.blast(mob, target, skill, aim, damage, burstShotIndex, playerMove, spiritProgress);
+    }
 
-        if (skill.category == SkillCategory.RANGED) {
-            DbeLog.debug("fire: {} {}/{}", skill.name, Integer.valueOf(skill.shots > 1 ? burstShotIndex : 1), Integer.valueOf(skill.shots));
-        }
+    private float shotDamage(Skill skill) {
+        if (skill == SkillRegistry.SPIRIT_BOMB) return spirit.damage(mob);
+        double attack = mob.getEntityAttribute(SharedMonsterAttributes.attackDamage).getAttributeValue();
+        double scale = skill.damageScale * damageMultiplier();
+        float damage = (float)Math.max(skill == SkillRegistry.QUICK_SHOT ? 0.0D : 4.0D, attack * scale);
+        if (kaioken != null && skill == SkillRegistry.KI_WAVE) damage = kaioken.waveDamage();
+        return warningVolley ? damage * .5F : damage;
     }
 
     /** Used by the renderer/particles: how many ticks the power-up flash should last. */

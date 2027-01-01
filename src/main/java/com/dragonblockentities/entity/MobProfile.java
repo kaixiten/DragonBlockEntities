@@ -39,6 +39,7 @@ public final class MobProfile {
     public final boolean trainer;
     public final boolean canTeleport;
     public final FightingStyle style;
+    public final CombatRole role;
 
     /** Ki attack types (1..6) and colours (1..8) used by the DBC ki system. */
     public final byte[] attackTypes;
@@ -67,6 +68,7 @@ public final class MobProfile {
         this.modelKey = b.modelKey;
         this.textureKey = b.textureKey != null ? b.textureKey : b.modelKey;
         this.registryName = b.registryName;
+        this.role = CombatRole.forLook(b.registryName);
         this.width = b.width;
         this.height = b.height;
         this.maxHealth = b.maxHealth;

@@ -40,7 +40,7 @@ public final class ThrowOrbit {
         Entity target = holder.gripPartner();
         if (!(target instanceof EntityLivingBase) || reach < .1 && !holder.carryingForDrive()) return;
         Pose pose = POSES.computeIfAbsent((EntityLivingBase)target, k -> new Pose());
-        if (holder.carryingForDrive() && (pose.holderId != holder.getEntityId()
+        if ((holder.carryingForDrive() || holder.tossing()) && (pose.holderId != holder.getEntityId()
                 || target.ticksExisted - pose.sampled > 1)) {
             pose.driveStart = target.ticksExisted;
             pose.holderId = holder.getEntityId();
@@ -62,30 +62,48 @@ public final class ThrowOrbit {
 
     static boolean pushNpc(DbeMobEntity target, double x, double y, double z, float partial) {
         Entity partner = target.gripPartner();
-        DbeMobEntity holder = ("grabbed".equals(target.getCurrentAction()) || "hit_heavy".equals(target.getCurrentAction())) && partner instanceof DbeMobEntity
+        DbeMobEntity holder = partner instanceof DbeMobEntity && ("grabbed".equals(target.getCurrentAction())
+                || "hit_heavy".equals(target.getCurrentAction()) || ((DbeMobEntity)partner).holdingForHakai())
                 ? (DbeMobEntity)partner : null;
         return push(target, holder, x, y, z, partial);
     }
 
     private static boolean push(EntityLivingBase target, DbeMobEntity holder,
                                 double x, double y, double z, float partial) {
-        if (holder != null && holder.getCastingSkill()==com.dragonblockentities.skill.SkillRegistry.BROLY_GRAB.id) {
+        if (holder != null && holder.holdingForHakai() && holder.gripPartner() == target) {
+            double dx = lerp(holder.lastTickPosX-target.lastTickPosX, holder.posX-target.posX, partial);
+            double dz = lerp(holder.lastTickPosZ-target.lastTickPosZ, holder.posZ-target.posZ, partial);
+            double length = Math.hypot(dx, dz);
+            if (length < .1) return false;
+            double rise = holder.hakaiLift(partial);
+            float yaw = target.prevRenderYawOffset
+                    + MathHelper.wrapAngleTo180_float(target.renderYawOffset-target.prevRenderYawOffset)*partial;
+            // Lift at the collar. Feet hang slightly forward, independent of the user's mouse.
+            double collar = y + target.height * .65;
+            GL11.glPushMatrix();
+            GL11.glTranslated(x, collar + rise, z);
+            GL11.glRotated(38 * rise, -dz/length, 0, dx/length);
+            GL11.glRotated(yaw - Math.toDegrees(Math.atan2(-dx, dz)), 0, 1, 0);
+            GL11.glTranslated(-x, -collar, -z);
+            return true;
+        }
+        if (holder != null && (holder.tossing() || holder.getCastingSkill()==com.dragonblockentities.skill.SkillRegistry.BROLY_GRAB.id)) {
             // The local player's predicted stride can be a full tick ahead of
             // the tracked hand. Align only the visible body, never the camera.
-            if (!holder.carryingForDrive() || holder.gripPartner()!=target) return false;
+            if (!(holder.tossing() || holder.carryingForDrive()) || holder.gripPartner()!=target) return false;
             double angle = Math.toRadians(holder.rotationYawHead);
             Pose hand = POSES.get(target);
             // The grip watcher can arrive one frame before the carrier has rendered.
-            // Stay at the server position until the left palm has a valid transform.
+            // Stay at the server position until the gripping palm has a valid transform.
             if (hand == null || hand.holderId != holder.getEntityId()
                     || target.ticksExisted - hand.sampled > 1) return false;
             double blend = ease((target.ticksExisted - hand.driveStart + partial) / 2.0);
-            double reach = hand.handReach + .12;
+            double reach = hand.handReach + (holder.tossing() ? Math.min(target.width * .46, .055 * holder.height) : .12);
             double side = hand.handSide;
             double height = hand.handHeight;
             double handX = lerp(holder.lastTickPosX,holder.posX,partial) - Math.sin(angle)*reach - Math.cos(angle)*side;
             double handZ = lerp(holder.lastTickPosZ,holder.posZ,partial) + Math.cos(angle)*reach - Math.sin(angle)*side;
-            double feet = lerp(holder.lastTickPosY,holder.posY,partial) + Math.max(-.16,height-target.height*.90);
+            double feet = lerp(holder.lastTickPosY,holder.posY,partial) + Math.max(-.16,height-target.height*(holder.tossing() ? .52 : .90));
             double ox = handX-lerp(target.lastTickPosX,target.posX,partial);
             double oz = handZ-lerp(target.lastTickPosZ,target.posZ,partial);
             GL11.glPushMatrix();
@@ -132,7 +150,10 @@ public final class ThrowOrbit {
         } else {
             if (pose == null) return false;
             double age = target.ticksExisted - pose.seen - 1 + partial;
-            if (!pose.releasing || age < 0 || age >= 8 || target.isDead || target.ridingEntity != null) {
+            // A successful UI dodge on the release hit cancels the launch.
+            // Let its animation take over instead of unwinding an absent throw.
+            if (!pose.releasing || age < 0 || age >= 8 || target.isDead || target.ridingEntity != null
+                    || target instanceof EntityPlayer && ThrowControl.justDodged((EntityPlayer)target)) {
                 POSES.remove(target);
                 return false;
             }

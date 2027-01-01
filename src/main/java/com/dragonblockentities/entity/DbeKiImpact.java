@@ -6,9 +6,12 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
-/** Short-lived visual at the server's contact point. No damage or terrain edits. */
+/** Short-lived contact effects. */
 public final class DbeKiImpact extends Entity {
-    public static final byte KI = 0, LIGHT = 1, HEAVY = 2, GUARD = 3, WALL = 4, FLOOR = 5;
+    public static final byte KI = 0, LIGHT = 1, HEAVY = 2, GUARD = 3, WALL = 4, FLOOR = 5, ROCK = 6;
+
+    public static final byte FISTS = 7, CUT = 8, VOLLEY = 9, NOVA = 10;
+    public static final byte SKIP_TELL = 11, SKIP_FIELD = 12;
 
     public DbeKiImpact(World world) {
         super(world);
@@ -18,12 +21,40 @@ public final class DbeKiImpact extends Entity {
     }
 
     static void spawn(World world, Vec3 point, float radius, int rgb) {
+        spawn(world, point, radius, rgb, KI);
+    }
+
+    static void spawn(World world, Vec3 point, float radius, int rgb, byte style) {
         if (world.isRemote) return;
         DbeKiImpact effect = new DbeKiImpact(world);
         effect.setPosition(point.xCoord, point.yCoord, point.zCoord);
         effect.dataWatcher.updateObject(20, radius);
         effect.dataWatcher.updateObject(21, rgb);
+        effect.dataWatcher.updateObject(22, style);
         world.spawnEntityInWorld(effect);
+    }
+
+    static void exchange(EntityLivingBase mob, EntityLivingBase player, ExchangeBeat hit, boolean left) {
+        double dx = mob.posX - player.posX, dz = mob.posZ - player.posZ;
+        double side = ((left ^ hit.outgoing) ? .12 : -.12) / Math.max(.01, Math.hypot(dx, dz));
+        DbeKiImpact effect = new DbeKiImpact(mob.worldObj);
+        // JBRA can shorten the player's collision box without shortening the
+        // rendered forearms. Meet between the two shoulder lines, not at the belt.
+        double reach = Math.min((mob.height + player.height) * .5, Math.min(mob.height, player.height) * 1.32);
+        double y = (mob.boundingBox.minY + player.boundingBox.minY) * .5
+                + reach * hit.height;
+        // A low punch still meets the opponent's guard. Give hooks and
+        // rising kicks distinct tangents for the client to trail.
+        y += reach * (hit.height < .7 ? .085 : .025);
+        double fraction = hit.outgoing ? .57 : .43;
+        float angle = "roundhouse".equals(hit.sound) ? -31F : hit.height < .7 ? 19F : left ? 9F : -8F;
+        effect.setPositionAndRotation(player.posX + dx * fraction + dz * side, y,
+                player.posZ + dz * fraction - dx * side, (float)Math.toDegrees(Math.atan2(-dx, dz)) + (hit.outgoing ? 0 : 180), angle);
+        effect.dataWatcher.updateObject(20, hit.accent ? 1.36F : 1F);
+        effect.dataWatcher.updateObject(21, hit.outgoing ? 0x19bbff : 0xff8116);
+        effect.dataWatcher.updateObject(22, FISTS);
+        mob.worldObj.spawnEntityInWorld(effect);
+        CombatSounds.exchangeContact(effect, hit, left);
     }
 
     /** Anchor the effect to the near face of the victim before knockback moves it. */
@@ -50,17 +81,28 @@ public final class DbeKiImpact extends Entity {
         effect.setPositionAndRotation(target.posX + dx * offset, target.boundingBox.minY + target.height * height,
             target.posZ + dz * offset, yaw, pitch);
         effect.dataWatcher.updateObject(22, kind);
+        if (kind == HEAVY && attacker instanceof DbeMobEntity && ((DbeMobEntity)attacker).flyingPose()
+                && "vanish_kick".equals(((DbeMobEntity)attacker).getCurrentAction()))
+            effect.dataWatcher.updateObject(23, target.getEntityId());
         target.worldObj.spawnEntityInWorld(effect);
     }
 
     static void terrain(EntityLivingBase target, boolean floor, double x, double z) {
+        terrain(target,floor,x,z,false);
+    }
+
+    static void terrain(EntityLivingBase target, boolean floor, double x, double z, boolean rock) {
         if (target.worldObj.isRemote) return;
         double offset = floor ? 0 : target.width * .45 / Math.max(.001, Math.hypot(x, z));
         DbeKiImpact effect = new DbeKiImpact(target.worldObj);
         effect.setPositionAndRotation(target.posX + x * offset,
             target.boundingBox.minY + (floor ? .08 : target.height * .55), target.posZ + z * offset,
             (float)Math.toDegrees(Math.atan2(x, -z)), floor ? -90 : 0);
-        effect.dataWatcher.updateObject(22, floor ? FLOOR : WALL);
+        effect.dataWatcher.updateObject(22, rock ? ROCK : floor ? FLOOR : WALL);
+        if (rock) {
+            effect.dataWatcher.updateObject(20, 15.6F);
+            effect.renderDistanceWeight = 12;
+        }
         target.worldObj.spawnEntityInWorld(effect);
         CombatSounds.crash(target, floor);
     }
@@ -70,14 +112,22 @@ public final class DbeKiImpact extends Entity {
         dataWatcher.addObject(20, 1F);
         dataWatcher.addObject(21, 0xffffff);
         dataWatcher.addObject(22, KI);
+        dataWatcher.addObject(23, -1);
     }
 
+    public int sweptPlayer() { return dataWatcher.getWatchableObjectInt(23); }
     public float radius() { return dataWatcher.getWatchableObjectFloat(20); }
     public int color() { return dataWatcher.getWatchableObjectInt(21); }
     public byte kind() { return dataWatcher.getWatchableObjectByte(22); }
-    public boolean terrainHit() { return kind() == WALL || kind() == FLOOR; }
+    public boolean terrainHit() { return kind() == WALL || kind() == FLOOR || kind() == ROCK; }
     public int duration() {
+        if (kind() == SKIP_TELL) return 6;
+        if (kind() == SKIP_FIELD) return 12;
+        if (kind() == FISTS) return radius() > 1 ? 8 : 6;
+        if (kind() == CUT || kind() == VOLLEY) return 6;
+        if (kind() == NOVA) return Math.min(36, 14 + (int)(radius() * 3));
         if (kind() == KI) return Math.min(32, 9 + (int) (radius() * 3));
+        if (kind() == ROCK) return 96;
         if (terrainHit()) return 32; // visual only; the initial strike still ends after eight ticks
         return kind() == HEAVY ? 8 : kind() == GUARD ? 7 : 6;
     }

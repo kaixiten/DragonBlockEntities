@@ -104,6 +104,44 @@ final class KiStream {
         wave.draw(rows, last, eyeX, eyeY, eyeZ, colors, width, head, age, attached, exit, firstPerson, skill);
     }
 
+    // Move the electric/spiral filaments onto the same arc as the beam.
+    // Rotate their radial offsets into the local normal plane, including vertical bends.
+    void follow(com.dragonblockentities.entity.DbeKiWave wave,net.minecraft.util.Vec3 dir,
+                double cut,double length) {
+        net.minecraft.util.Vec3 start=wave.offset(cut);
+        for(int i=0;i<count;i++) {
+            Point p=path[i];
+            double s=Math.max(0,Math.min(length,dir.xCoord*p.x+dir.yCoord*p.y+dir.zCoord*p.z));
+            net.minecraft.util.Vec3 center=wave.offset(cut+s), b=wave.tangent(cut+s);
+            double x=p.x-s*dir.xCoord, y=p.y-s*dir.yCoord, z=p.z-s*dir.zCoord;
+            double k=(x*b.xCoord+y*b.yCoord+z*b.zCoord)/Math.max(.01,1+dir.dotProduct(b));
+            p.x=center.xCoord-start.xCoord+x-k*(dir.xCoord+b.xCoord);
+            p.y=center.yCoord-start.yCoord+y-k*(dir.yCoord+b.yCoord);
+            p.z=center.zCoord-start.zCoord+z-k*(dir.zCoord+b.zCoord);
+            if(i>0){
+                Point a=path[i-1];
+                x=p.x-a.x;y=p.y-a.y;z=p.z-a.z;
+                p.distance=a.distance+Math.sqrt(x*x+y*y+z*z);
+            }
+        }
+    }
+
+    void drawIntake(KiWaveFx material, KiPalette palette,float width,float age) {
+        double length=length();
+        if(length<.02 || width<.009f)return;
+        int last=Math.max(30,Math.min(rows.length-1,(int)Math.ceil(length/(width*.24))));
+        double tail=Math.min(length*.17,width*1.6), tip=Math.min(length*.6,2+width*4);
+        int from=last/8, to=last*2/3, segment=1;
+        for(int i=0;i<=last;i++) {
+            double s=i<=from ? tail*i/from : i>=to ? length-tip*(last-i)/(last-to)
+                    : tail+(length-tail-tip)*(i-from)/(to-from);
+            segment=sample(i,segment,s,width,1);
+        }
+        for(int i=0;i<=last;i++)
+            orient(rows[i],rows[Math.max(0,i-1)],rows[Math.min(last,i+1)],i);
+        material.absorb(rows,last,palette,width,age,eyeX,eyeY,eyeZ);
+    }
+
     void draw(Kind kind, KiPalette palette, float width, float headRadius, float age,
               float alpha, boolean anchored) {
         double length = length();
@@ -190,11 +228,11 @@ final class KiStream {
             band(last, side, 1, 1.45F, .56F, .17F, palette.glow, palette.glowAlpha);
             band(last, side, 1.45F, wave ? 2.25F : 2.5F, .17F, 0, palette.glow, palette.glowAlpha);
         }
-        if (laser) {
+        if (laser && count==2) {
             laserBody(rows[0], rows[last], width, palette);
             return;
         }
-        if (wave) GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        if (wave || laser) GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
         float core = wave ? .48F : comet ? .26F : .57F;
         for (int side = -1; side <= 1; side += 2) {
             for (int layer = 0; layer < 4; layer++) {

@@ -1,12 +1,13 @@
 package com.dragonblockentities.entity;
 
+import com.dragonblockentities.combat.FlightApproach;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.MathHelper;
 
 /** Server-only target ownership and movement. Skills consume the selected target. */
 public final class NpcBrain {
-    public enum State { DEATH, ABSORB, STAGGER, GUARD, COUNTER, CHARGE, DASH, EVADE, RANGED, MELEE, FLY, ALERT, DISENGAGE, CHASE, FOLLOW, FOLLOW_AIR, RESCUE, IDLE, PURSUIT }
+    public enum State { DEATH, ABSORB, STAGGER, GUARD, COUNTER, CHARGE, DASH, EVADE, RANGED, MELEE, FLY, ALERT, DISENGAGE, CHASE, FOLLOW, FOLLOW_AIR, RESCUE, IDLE, PURSUIT, SUPPORT }
 
     private final DbeMobEntity mob;
     private State state = State.IDLE;
@@ -42,10 +43,10 @@ public final class NpcBrain {
     }
 
     void retaliate(EntityLivingBase attacker) {
-        if (mob.isAiFrozenForTest() || mob.companion.rescue.active() || !mob.getProfile().aggressive || mob.getProfile().trainer
+        if (mob.companion.rescue.active() || !mob.getProfile().aggressive || mob.getProfile().trainer
                 || !CombatRules.canHit(mob, attacker) || mob.getDistanceSqToEntity(attacker) > 64 * 64) return;
         EntityLivingBase old = mob.getAttackTarget();
-        if (old == attacker) return;
+        if (old == attacker || !(attacker instanceof EntityPlayer) && TitanBattle.dueling(mob)) return;
         // A companion who actually lands a close hit can draw a pursuer off the player.
         // Keep a committed cast intact and let the player keep an ongoing melee duel.
         boolean intercept = old instanceof EntityPlayer && attacker instanceof DbeMobEntity
@@ -98,14 +99,14 @@ public final class NpcBrain {
     }
 
     private EntityLivingBase acquire(boolean playersOnly) {
+        if (mob.combatHost != null) return null;
         if (mob.ticksExisted < nextScan || !mob.getProfile().aggressive || mob.getProfile().trainer) return null;
         nextScan = mob.ticksExisted + 10 + mob.getRNG().nextInt(5);
         EntityLivingBase best = null;
         double nearest = 48 * 48;
-        for (Object item : mob.worldObj.getEntitiesWithinAABB(EntityLivingBase.class,
-                mob.boundingBox.expand(48, 48, 48))) {
+        Class<? extends EntityLivingBase> type = playersOnly ? EntityPlayer.class : EntityLivingBase.class;
+        for (Object item : mob.worldObj.getEntitiesWithinAABB(type, mob.boundingBox.expand(48, 48, 48))) {
             EntityLivingBase other = (EntityLivingBase) item;
-            if (playersOnly && !(other instanceof EntityPlayer)) continue;
             double d = mob.getDistanceSqToEntity(other);
             if (d >= nearest || !CombatRules.canAcquire(mob, other) || !mob.canEntityBeSeen(other)) continue;
             best = other;
@@ -121,179 +122,285 @@ public final class NpcBrain {
             homeZ = mob.posZ;
             homeSet = true;
         }
-        if (!mob.isEntityAlive()) return state = State.DEATH;
-        checkInterception();
-        if (mob.reaction.holdingGround()) return state = State.STAGGER;
-        if (mob.reaction.countering()) return state = State.COUNTER;
-        EntityPlayer leader = mob.companion.owner();
-        if (mob.companion.bound()) {
-            if (leader == null || mob.companion.waiting()) {
-                if (mob.getAttackTarget() != null || mob.scriptedMode() != 0 || mob.skillExecutor().isBusy()
-                        || mob.skillExecutor().isWaveActive()) stopCombat();
-                return state = State.IDLE;
-            }
-            if (mob.companion.rescue.active()) {
-                EntityLivingBase threat = mob.companion.rescue.threat();
-                if (mob.getAttackTarget() != threat) setTarget(threat);
-                hiddenTicks = mob.canEntityBeSeen(threat) ? 0 : hiddenTicks + 1;
-                return state = State.RESCUE;
-            }
-            if (mob.getDistanceSqToEntity(leader) > 24 * 24) {
-                if (mob.getAttackTarget() != null || mob.isCasting() || mob.skillExecutor().isWaveActive()) stopCombat();
-                if (mob.ticksExisted >= nextRecall) {
-                    nextRecall = mob.ticksExisted + 20;
-                    if (mob.companion.placeNear(leader)) return state = State.IDLE;
-                }
-                return state = State.FOLLOW_AIR;
-            }
-        }
-        if (mob.scriptedMode() == 1) return state = State.ABSORB;
-        if (mob.scriptedMode() == 2) return state = State.DASH;
-        if (mob.scriptedMode() == 3) return state = State.EVADE;
+        // Decisions below read the previous state for follow hysteresis. Commit
+        // only after all higher-priority reactions have had their opportunity.
+        state = chooseState();
+        return state;
+    }
 
-        EntityLivingBase target = mob.getAttackTarget();
+    private State chooseState() {
+        if (!mob.isEntityAlive()) return State.DEATH;
+        if (Hakai.isMarked(mob)) return State.STAGGER;
+        if (mob.evasion.active()) return State.EVADE;
+        if (mob.combatHost == null) checkInterception();
+        if (mob.reaction.holdingGround()) return State.STAGGER;
+        if (mob.reaction.countering()) return State.COUNTER;
+        EntityPlayer leader = mob.companion.owner();
+        boolean escortDuel = false;
+        if (mob.companion.bound()) {
+            State order = companionOrder(leader);
+            if (order != null) return order;
+            escortDuel = TitanBattle.escortDuel(mob, leader);
+            if (!escortDuel && mob.getDistanceSqToEntity(leader) > 24 * 24) return recall(leader);
+        }
+        if (mob.scriptedMode() == 1) return State.ABSORB;
+        if (mob.scriptedMode() == 2) return State.DASH;
+        if (mob.scriptedMode() == 3) return State.EVADE;
         double homeDistance = leader == null ? mob.getDistanceSq(homeX, homeY, homeZ) : mob.getDistanceSqToEntity(leader);
+        EntityLivingBase target = selectTarget(leader, escortDuel, homeDistance);
+        if (target != null) return engage(target);
+        if (leader != null) return follow(leader, homeDistance);
+        return homeDistance > 4 ? State.DISENGAGE : State.IDLE;
+    }
+
+    /** A waiting or rescuing companion cannot also start another attack. */
+    private State companionOrder(EntityPlayer leader) {
+        if (leader == null || mob.companion.waiting()) {
+            if (mob.getAttackTarget() != null || mob.scriptedMode() != 0 || mob.skillExecutor().isBusy()
+                    || mob.skillExecutor().isWaveActive()) stopCombat();
+            return State.IDLE;
+        }
+        if (mob.companion.rescue.active()) {
+            EntityLivingBase threat = mob.companion.rescue.threat();
+            if (mob.getAttackTarget() != threat) setTarget(threat);
+            hiddenTicks = mob.canEntityBeSeen(threat) ? 0 : hiddenTicks + 1;
+            return State.RESCUE;
+        }
+        return null;
+    }
+
+    private State recall(EntityPlayer leader) {
+        if (mob.getAttackTarget() != null || mob.isCasting() || mob.skillExecutor().isWaveActive()) stopCombat();
+        if (mob.ticksExisted >= nextRecall) {
+            nextRecall = mob.ticksExisted + 20;
+            if (mob.companion.placeNear(leader)) return State.IDLE;
+        }
+        return mob.hasFlightAbility() ? State.FOLLOW_AIR : State.FOLLOW;
+    }
+
+    private EntityLivingBase selectTarget(EntityPlayer leader, boolean escortDuel, double homeDistance) {
+        EntityLivingBase target = mob.getAttackTarget();
         if (target != null) {
             if (mob.canEntityBeSeen(target)) hiddenTicks = 0;
             else hiddenTicks++;
             // Repeated launches can carry both fighters well beyond the spawn
             // leash. Keep a live player duel tied to the actual gap and sight.
-            boolean playerDuel = leader == null && target instanceof EntityPlayer;
-            if (!CombatRules.canHit(mob, target) || mob.getDistanceSqToEntity(target) > 64 * 64
-                    || (!playerDuel && homeDistance > 72 * 72) || hiddenTicks > 80
-                    || (leader != null && leader.getDistanceSqToEntity(target) > 28 * 28)) {
+            boolean giantDuel = escortDuel || leader == null && TitanBattle.match(mob, target) && TitanBattle.qualifies(mob);
+            boolean followBeyondHome = giantDuel || leader == null && target instanceof EntityPlayer;
+            if (!CombatRules.canHit(mob, target)
+                    || (giantDuel ? !TitanBattle.inPursuitRange(mob, target) : mob.getDistanceSqToEntity(target) > 64 * 64)
+                    || (!followBeyondHome && homeDistance > 72 * 72) || hiddenTicks > 80
+                    || (leader != null && !escortDuel && leader.getDistanceSqToEntity(target) > 28 * 28)) {
                 setTarget(null);
                 nextScan = mob.ticksExisted + 5;
                 target = null;
             }
         }
+        if (mob.squad.active()) {
+            EntityLivingBase shared = mob.squad.focus(target);
+            if (shared != target) setTarget(shared);
+            target = shared;
+        }
         if (leader != null) {
             EntityLivingBase assist = mob.companion.assist(leader, target);
             if (target != assist) setTarget(assist);
             target = assist;
-            if (target == null) {
-                if (mob.isActionLocked() || mob.skillExecutor().isWaveActive()) return state = State.IDLE;
-                if (mob.canEntityBeSeen(leader) && (homeDistance > 12 * 12
-                        || leader.posY > mob.posY + 2 || (!leader.onGround && !mob.onGround))) {
-                    return state = State.FOLLOW_AIR;
-                }
-                double stop = state == State.FOLLOW ? 2.6 : 5;
-                if (state == State.FOLLOW && homeDistance <= 25 && mob.getNavigator().noPath()
-                        && mob.ticksExisted < nextPath) return state = State.IDLE;
-                return state = homeDistance > stop * stop ? State.FOLLOW : State.IDLE;
-            }
         } else if (target == null && !mob.skillExecutor().isBusy()) {
             // A player can re-enter sight or approach a returning fighter anywhere.
             // Keep the original home limit only for acquiring other mobs.
             target = acquire(homeDistance >= 64 * 64);
             if (target != null) setTarget(target);
         }
-        if (target == null) {
-            return state = homeDistance > 4 ? State.DISENGAGE : State.IDLE;
+        return target;
+    }
+
+    private State follow(EntityPlayer leader, double homeDistance) {
+        if (mob.isActionLocked() || mob.skillExecutor().isWaveActive()) return State.IDLE;
+        // A grounded companion in formation need not raycast just to rule out flight.
+        if (mob.hasFlightAbility() && (homeDistance > 12 * 12 || leader.posY > mob.posY + 2
+                || (!leader.onGround && !mob.onGround)) && mob.canEntityBeSeen(leader)) {
+            return State.FOLLOW_AIR;
         }
+        PartyMember slot = mob.companion.party;
+        double gap = mob.getDistanceSq(slot.x(leader), leader.boundingBox.minY, slot.z(leader));
+        double stop = state == State.FOLLOW ? .92 : 1.65;
+        if (state == State.FOLLOW && homeDistance <= 25 && mob.getNavigator().noPath()
+                && mob.ticksExisted < nextPath) return State.IDLE;
+        return gap > stop * stop ? State.FOLLOW : State.IDLE;
+    }
+
+    private State engage(EntityLivingBase target) {
         mob.angerLevel = Math.max(mob.angerLevel, DbeMobEntity.ANGER_KEEP_ALIVE);
         if (lastTargetId != target.getEntityId()) {
             lastTargetId = target.getEntityId();
-            alertTicks = 6;
+            alertTicks = target instanceof EntityPlayer && hiddenTicks == 0
+                    && mob.mind.wantsPressure() && mob.getDistanceSqToEntity(target) <= 100 ? 2 : 6;
             nextPath = 0;
         }
-        if (mob.reaction.preparing()) return state = State.GUARD;
-        if (target instanceof EntityPlayer && mob.duel.lights.active()
-                && mob.duel.lights.tick((EntityPlayer)target)) return state = State.PURSUIT;
-        // Keep a clear firing lane while the player has time to close in or find cover.
-        if (mob.ki.charging() || (hiddenTicks == 0 && !mob.isSkillSuppressed()
-                && mob.ki.aimingUltimate(mob.getDistanceToEntity(target)))) return state = State.CHARGE;
-        if (mob.skillExecutor().castingMelee() || mob.skillExecutor().inPlayerCombo()) return state = State.MELEE;
-        if (mob.isCasting() || mob.skillExecutor().isWaveActive()) return state = State.RANGED;
-        if (alertTicks > 0) {
-            alertTicks--;
-            return state = State.ALERT;
-        }
-        if (target instanceof EntityPlayer && mob.duel.pursue((EntityPlayer)target)) return state = State.PURSUIT;
+        State committed = committedAction(target);
+        if (committed != null) return committed;
+        if (stillAlert(target)) return State.ALERT;
+        if (hiddenTicks == 0 && TimeSkip.tryStart(mob,target)) return State.MELEE;
+        if (hiddenTicks == 0 && DbeHammer.tryStart(mob,target)) return State.RANGED;
+        if (hiddenTicks == 0 && mob.duel.powerOpening() && mob.duel.waitingToRefill(mob.getDistanceToEntity(target)))
+            return State.CHARGE;
+        if (hiddenTicks == 0 && mob.pursuit.chasingRunner(target)
+                && mob.getDistanceToEntity(target) > DbeMobEntity.MELEE_ENTER_DISTANCE)
+            return mob.air.active() ? State.FLY : State.CHASE;
+        if (target instanceof EntityPlayer && mob.duel.pursue((EntityPlayer)target)) return State.PURSUIT;
         if (target instanceof EntityPlayer && mob.duel.settleIntercept((EntityPlayer)target))
-            return state = State.EVADE;
+            return State.EVADE;
         mob.reaction.anticipate(target);
-        if (mob.reaction.preparing()) return state = State.GUARD;
+        if (mob.reaction.preparing()) return State.GUARD;
         double dist = mob.getDistanceToEntity(target);
-        if (hiddenTicks == 0 && mob.duel.waitingToRefill(dist)) return state = State.CHARGE;
-        if (hiddenTicks == 0 && dist> DbeMobEntity.MELEE_ENTER_DISTANCE && mob.duel.tryCrush(target,dist))
-            return state = State.MELEE;
-        if (hiddenTicks == 0 && mob.skillExecutor().canQuickShot(target, dist)) return state = State.RANGED;
-        if (hiddenTicks == 0 && mob.skillExecutor().tryDrive(target, dist)) return state = State.MELEE;
-        if (hiddenTicks == 0 && mob.skillExecutor().wantsIntercept(target, dist))
-            return state = mob.air.active() ? State.FLY : State.CHASE;
-        if (hiddenTicks == 0 && mob.skillExecutor().tryFlightPunch(target, dist)) return state = State.MELEE;
-        if (hiddenTicks == 0 && dist >= 10) {
-            if (mob.ki.plannedCharge(target, dist) > 0) return state = State.CHARGE;
-            if (mob.skillExecutor().liningUp(target, dist)) return state = State.RANGED;
+        if (hiddenTicks == 0) {
+            State opening = visibleOpening(target, dist);
+            if (opening != null) return opening;
         }
-        if (target instanceof EntityPlayer && mob.mind.holdsBack() && hiddenTicks == 0 && dist <= 16)
-            return state = State.CHASE;
-        if (hiddenTicks == 0 && dist <= DbeMobEntity.MELEE_ENTER_DISTANCE && mob.air.aligned(target))
-            return state = State.MELEE;
-        if (mob.air.active()) return state = State.FLY;
-        boolean high = target instanceof EntityPlayer && !target.onGround
-            ? target.posY > mob.posY + 1.6
-            : target.posY > mob.posY + 1.1 || (!target.onGround && !mob.onGround);
-        if (hiddenTicks == 0 && mob.canUseFlight() && (high || (dist > 12 && mob.flightReady()))) {
-            return state = State.FLY;
-        }
-        return state = State.CHASE;
+        return approach(target, dist);
     }
 
+    /** Honor existing guards, assists, casts and chained contacts before picking a new move. */
+    private State committedAction(EntityLivingBase target) {
+        if (mob.reaction.preparing()) return State.GUARD;
+        if (mob.squad.active() && target instanceof EntityPlayer && hiddenTicks==0
+                && mob.squad.support((EntityPlayer)target)) return State.SUPPORT;
+        if (mob.hammer != null || mob.isActionLocked() && DbeHammer.THROW.equals(mob.getCurrentAction()))
+            return State.RANGED;
+        if (hiddenTicks == 0 && Hakai.tryStart(mob, target)) return State.RANGED;
+        if (hiddenTicks == 0 && TitanBattle.match(mob, target) && !mob.getProfile().role.ordinary()
+                && !mob.isCasting() && !mob.skillExecutor().isWaveActive() && !mob.ki.charging()) {
+            if (Hakai.isMarked(target)) return State.ALERT;
+            double surface = TitanBattle.reach(mob, target);
+            TitanBattle.engage(mob, target);
+            if (surface <= DbeMobEntity.MELEE_ENTER_DISTANCE) return State.MELEE;
+            if (mob.hasFlightAbility() && (surface < 10 || TitanBattle.qualifies(mob))) return State.FLY;
+        }
+        if (mob.getProfile().role.ordinary()) {
+            if (alertTicks > 0) {
+                alertTicks--;
+                return State.ALERT;
+            }
+            return OrdinaryCombat.choose(mob, target, hiddenTicks == 0);
+        }
+        if (target instanceof EntityPlayer && mob.duel.lights.active()
+                && mob.duel.lights.tick((EntityPlayer)target)) return State.PURSUIT;
+        // Keep a clear firing lane while the player has time to close in or find cover.
+        if (mob.ki.charging() || (hiddenTicks == 0 && !mob.isSkillSuppressed()
+                && mob.ki.aimingUltimate(mob.getDistanceToEntity(target)))) return State.CHARGE;
+        if (mob.skillExecutor().castingMelee() || mob.skillExecutor().inPlayerCombo()) return State.MELEE;
+        if (mob.isCasting() || mob.skillExecutor().isWaveActive()) return State.RANGED;
+        if (hiddenTicks == 0 && target instanceof EntityPlayer && mob.duel.changeRange((EntityPlayer)target))
+            return mob.ki.charging() ? State.CHARGE : mob.scriptedMode() == 3 ? State.EVADE
+                    : mob.skillExecutor().castingMelee() ? State.MELEE : State.RANGED;
+        if (hiddenTicks == 0 && target instanceof EntityPlayer && mob.tryBackKick((EntityPlayer)target))
+            return State.MELEE;
+        return null;
+    }
+
+    private boolean stillAlert(EntityLivingBase target) {
+        if (alertTicks > 0) {
+            // Six idle ticks can cost most of the 64-block leash in DBC flight.
+            // Break alert only on confirmed fast movement away from the fighter.
+            if (hiddenTicks == 0 && mob.pursuit.pullingAway(target)
+                    && mob.getDistanceSqToEntity(target) > 36 && !mob.mind.holdsBack()) {
+                alertTicks = 0;
+            } else {
+                alertTicks--;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private State visibleOpening(EntityLivingBase target, double dist) {
+        if (mob.drive.tryRockSlam(target, dist)) return State.MELEE;
+        if (mob.duel.waitingToRefill(dist)) return State.CHARGE;
+        if (mob.duel.tryKaioken(target,dist)) return State.MELEE;
+        if (dist <= com.dragonblockentities.skill.SkillRegistry.GIANT_STOMP.maxRange
+                && mob.duel.tryGiant(target,dist)) return State.MELEE;
+        if (dist> DbeMobEntity.MELEE_ENTER_DISTANCE && mob.duel.tryCrush(target,dist))
+            return State.MELEE;
+        if (mob.skillExecutor().canQuickShot(target, dist)) return State.RANGED;
+        if (mob.skillExecutor().tryDrive(target, dist)) return State.MELEE;
+        if (mob.skillExecutor().wantsIntercept(target, dist)) {
+            // Commit a measured ground intercept before chase() spends this tick's
+            // movement. Never stack it on top of a run or a previous dash step.
+            if (!mob.air.active() && !mob.reaction.underBeam()
+                    && mob.skillExecutor().tryRush(dist,target,false)) return State.DASH;
+            return mob.air.active() ? State.FLY : State.CHASE;
+        }
+        if (mob.skillExecutor().tryFlightPunch(target, dist)) return State.MELEE;
+        if (dist >= 10) {
+            // Do not stop to begin a long windup while a fast target opens the gap.
+            if (mob.pursuit.speed(target) > .55 && !mob.duel.read.approaching()
+                    && mob.mind.wantsPursuit() && !mob.mind.holdsBack())
+                return mob.air.active() ? State.FLY : State.CHASE;
+            if (mob.ki.holdForCharge(target, dist)) {
+                mob.brakeForCharge(target);
+                return State.CHARGE;
+            }
+            if (mob.skillExecutor().liningUp(target, dist)) return State.RANGED;
+        }
+        if (target instanceof EntityPlayer && mob.mind.holdsBack() && dist <= 16)
+            return State.CHASE;
+        if (mob.tryStepJab(target, dist)) return State.MELEE;
+        if (dist <= DbeMobEntity.MELEE_ENTER_DISTANCE && mob.air.aligned(target))
+            return State.MELEE;
+        return null;
+    }
+
+    private State approach(EntityLivingBase target, double dist) {
+        if (mob.air.active()) return State.FLY;
+        if (hiddenTicks != 0 || !mob.canUseFlight()) return State.CHASE;
+        FlightApproach plan = target.onGround
+                ? FlightApproach.ground(mob.posY, target.posY, dist,
+                        mob.pursuit.speed(target) > .55 || mob.pursuit.starting(target))
+                : FlightApproach.air(mob.posY, target.posY, dist, target instanceof EntityPlayer, mob.onGround);
+        return plan == FlightApproach.RISE || plan == FlightApproach.CRUISE && mob.flightReady()
+                ? State.FLY : State.CHASE;
+    }
+
+    /** Apply the decision made by tick(). The action that owns a contact also owns its movement. */
     public void tickMovement() {
         boolean follow = state == State.FOLLOW || state == State.FOLLOW_AIR;
         EntityLivingBase target = follow ? mob.companion.owner() : mob.getAttackTarget();
         if (state == State.DISENGAGE) {
-            if (mob.ticksExisted >= nextPath) {
-                nextPath = mob.ticksExisted + 15;
-                // A remote home lies outside the navigator's search range.
-                // Give it reachable steps without requesting the distant chunk.
-                double dx = homeX - mob.posX, dz = homeZ - mob.posZ;
-                double distance = Math.hypot(dx, dz);
-                if (distance > 32) {
-                    double scale = 16 / distance;
-                    mob.getNavigator().tryMoveToXYZ(mob.posX + dx * scale, mob.posY, mob.posZ + dz * scale, 1);
-                } else {
-                    mob.getNavigator().tryMoveToXYZ(homeX, homeY, homeZ, 1);
-                }
-            }
+            returnHome();
             return;
         }
-        if (target == null || state == State.GUARD || state == State.STAGGER || state == State.ABSORB || state == State.EVADE || state == State.DASH) {
+        if (target == null || state == State.GUARD || state == State.STAGGER
+                || state == State.ABSORB || state == State.EVADE || state == State.DASH) {
             mob.getNavigator().clearPathEntity();
+            return;
+        }
+        if (state == State.SUPPORT) {
+            mob.squad.move(target);
             return;
         }
         // The hook and knee have their own step. No pathing or free turn between impacts.
-        if (mob.skillExecutor().inPlayerCombo() || mob.duel.launch.flanking()) {
+        if (mob.skillExecutor().inPlayerCombo() || mob.duel.launch.flanking()
+                || mob.strikeCommitted() && mob.pursuit.followingStrike()) {
             mob.getNavigator().clearPathEntity();
             return;
         }
-        if (!mob.strikeCommitted() && !mob.skillExecutor().isWaveActive() && !mob.skillExecutor().aimCommitted()) {
-            mob.faceEntity(target, 35, 25);
-            mob.rotationYawHead = mob.rotationYaw;
-            mob.renderYawOffset += MathHelper.wrapAngleTo180_float(mob.rotationYaw - mob.renderYawOffset) * .55F;
+        if (state == State.CHASE && mob.getProfile().role == CombatRole.CIVILIAN) {
+            retreat(target);
+            return;
         }
-        if (mob.air.active()) {
+        faceTarget(target);
+        if (mob.air.active() || state == State.MELEE && TitanBattle.match(mob, target)) {
             mob.getNavigator().clearPathEntity();
             return;
         }
-        if (state == State.CHASE && hiddenTicks == 0 && mob.duel.keepDistance(target)) return;
+        if (state == State.CHASE && hiddenTicks == 0 && !mob.getProfile().role.ordinary()) {
+            if (mob.duel.keepDistance(target) || mob.pursuit.chase(target, false)) return;
+        }
         if (state == State.FOLLOW) {
-            // Aim beside and behind the player. Avoid walking into their line of fire.
-            if (mob.ticksExisted >= nextPath) {
-                nextPath = mob.ticksExisted + 10;
-                double yaw = Math.toRadians(target.rotationYaw);
-                double x = target.posX + Math.cos(yaw) * 2.5 + Math.sin(yaw) * 1.5;
-                double z = target.posZ + Math.sin(yaw) * 2.5 - Math.cos(yaw) * 1.5;
-                if (!mob.getNavigator().tryMoveToXYZ(x, target.boundingBox.minY, z, 1)
-                        && mob.getDistanceSqToEntity(target) > 25)
-                    mob.getNavigator().tryMoveToEntityLiving(target, 1);
-            }
+            followFormation(target);
             return;
         }
-        if (state != State.CHASE && !(state == State.RESCUE && hiddenTicks > 0) && !(state == State.MELEE
-                && mob.getDistanceToEntity(target) > DbeMobEntity.MELEE_STOP_DISTANCE)) {
+        if (!needsPath(target)) {
             mob.getNavigator().clearPathEntity();
             nextPath = 0;
             return;
@@ -301,10 +408,71 @@ public final class NpcBrain {
         if (mob.isActionLocked() && state != State.MELEE) return;
         if (mob.ticksExisted >= nextPath) {
             nextPath = mob.ticksExisted + 7 + mob.getRNG().nextInt(4);
-            mob.getNavigator().tryMoveToEntityLiving(target, 1);
+            approach(target);
         }
         if (mob.getNavigator().noPath() && hiddenTicks == 0) {
-            mob.getMoveHelper().setMoveTo(target.posX, target.posY, target.posZ, 1);
+            // A high destination would repeatedly trigger vanilla jumps under a hovering target.
+            mob.getMoveHelper().setMoveTo(target.posX, mob.hasFlightAbility() ? target.posY : mob.posY, target.posZ, 1);
         }
+    }
+
+    private boolean needsPath(EntityLivingBase target) {
+        return state == State.CHASE || state == State.RESCUE && (hiddenTicks > 0 || !mob.hasFlightAbility())
+                || state == State.MELEE && mob.getDistanceToEntity(target) > DbeMobEntity.MELEE_STOP_DISTANCE;
+    }
+
+    private void returnHome() {
+        if (mob.ticksExisted >= nextPath) {
+            nextPath = mob.ticksExisted + 15;
+            // A remote home lies outside the navigator's search range.
+            // Give it reachable steps without requesting the distant chunk.
+            double dx = homeX - mob.posX, dz = homeZ - mob.posZ;
+            double distance = Math.hypot(dx, dz);
+            if (distance > 32) {
+                double scale = 16 / distance;
+                mob.getNavigator().tryMoveToXYZ(mob.posX + dx * scale, mob.posY, mob.posZ + dz * scale, 1);
+            } else {
+                mob.getNavigator().tryMoveToXYZ(homeX, homeY, homeZ, 1);
+            }
+        }
+    }
+
+    private void retreat(EntityLivingBase target) {
+        // MoveHelper turns only 30 degrees per tick. Forcing a 35 degree turn
+        // toward the enemy here would steer a retreat back into the attack.
+        if (!mob.isActionLocked() && mob.onGround && mob.ticksExisted >= nextPath) {
+            nextPath = mob.ticksExisted + 8;
+            OrdinaryCombat.retreat(mob, target);
+        }
+    }
+
+    private void faceTarget(EntityLivingBase target) {
+        if (!mob.strikeCommitted() && !mob.skillExecutor().isWaveActive() && !mob.skillExecutor().aimCommitted()) {
+            mob.faceEntity(target, 35, 25);
+            mob.rotationYawHead = mob.rotationYaw;
+            mob.renderYawOffset += MathHelper.wrapAngleTo180_float(mob.rotationYaw - mob.renderYawOffset) * .55F;
+        }
+    }
+
+    private void followFormation(EntityLivingBase target) {
+        // Aim beside and behind the player. Avoid walking into their line of fire.
+        if (mob.ticksExisted >= nextPath) {
+            nextPath = mob.ticksExisted + 10;
+            double x = mob.companion.party.x(target);
+            double z = mob.companion.party.z(target);
+            if (!mob.getNavigator().tryMoveToXYZ(x, navigationHeight(target), z, 1)
+                    && mob.getDistanceSqToEntity(target) > 25)
+                approach(target);
+        }
+    }
+
+    private double navigationHeight(EntityLivingBase target) {
+        return !target.onGround && !mob.hasFlightAbility() ? mob.boundingBox.minY : target.boundingBox.minY;
+    }
+
+    private void approach(EntityLivingBase target) {
+        if (!target.onGround && !mob.hasFlightAbility())
+            mob.getNavigator().tryMoveToXYZ(target.posX, mob.boundingBox.minY, target.posZ, 1);
+        else mob.getNavigator().tryMoveToEntityLiving(target, 1);
     }
 }

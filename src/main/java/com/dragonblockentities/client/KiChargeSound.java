@@ -24,9 +24,10 @@ public final class KiChargeSound extends MovingSound {
 
     public static void start(DbeMobEntity caster, Skill skill) {
         // Do not replay the start of a line when a distant entity enters tracking mid-cast.
-        if (caster.castTimerTicks() < skill.castTicks - 5) return;
-        String cue = skill.kiCue(caster.getProfile().modelKey, true);
-        float gain = skill == SkillRegistry.QUICK_SHOT ? .26F : .63F;
+        boolean rush = skill == SkillRegistry.KAIOKEN_ATTACK;
+        if (!rush && caster.castTimerTicks() < skill.castTicks - 5) return;
+        String cue = skill.kiCue(caster.getProfile().registryName, true);
+        float gain = rush ? .98F : skill == SkillRegistry.QUICK_SHOT ? .26F : .63F;
         PlaySoundAtEntityEvent event = new PlaySoundAtEntityEvent(caster, cue, gain, 1F);
         if (!MinecraftForge.EVENT_BUS.post(event) && event.name != null)
             Minecraft.getMinecraft().getSoundHandler().playSound(new KiChargeSound(caster, skill.id, event.name, gain));
@@ -34,8 +35,10 @@ public final class KiChargeSound extends MovingSound {
 
     @Override
     public void update() {
-        donePlaying = !caster.isEntityAlive() || caster.worldObj != Minecraft.getMinecraft().theWorld
-                || caster.getCastingSkill() != skillId || !caster.isCasting();
+        // The same line carries across KAIOKEN_ATTACK -> KI_WAVE, but ends on interrupt.
+        boolean active = skillId == SkillRegistry.KAIOKEN_ATTACK.id
+                ? caster.kaiokenActive() : caster.isCasting() && caster.getCastingSkill() == skillId;
+        donePlaying = !active || !caster.isEntityAlive() || caster.worldObj != Minecraft.getMinecraft().theWorld;
         xPosF = (float)caster.posX;
         yPosF = (float)(caster.posY + caster.height * .65);
         zPosF = (float)caster.posZ;

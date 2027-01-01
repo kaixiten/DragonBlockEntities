@@ -38,12 +38,14 @@ final class LaunchPursuit {
     boolean flanking() { return flanking; }
     boolean hammering() { return kicking && rising; }
     boolean pursuing() { return waiting || dashing; }
+    // Observation owns the next attack choice. Only the dash owns displacement.
+    boolean dashing() { return dashing; }
     boolean kicking() { return kicking; }
 
     void observe(EntityPlayer p) {
         if (!pursuing() && !kicking) return;
         if (++age > 41 || !CombatRules.canHit(mob, p) || mob.reaction.occupied()
-                || mob.isAiFrozenForTest() || mob.isSkillSuppressed() || !mob.canEntityBeSeen(p)
+                || mob.isSkillSuppressed() || !mob.canEntityBeSeen(p)
                 || mob.getDistanceSqToEntity(p) > (waiting ? 32 * 32 : 144)) {
             clear();
             return;
@@ -117,7 +119,9 @@ final class LaunchPursuit {
             }
             return true;
         }
-        if (!waiting || ticksToOpening > (lifted(p) ? 13 : 7)) return waiting;
+        // Don't park in PURSUIT while waiting for a dash to be legal.
+        // Keep the launch observation, but allow normal approach and guard.
+        if (!waiting || ticksToOpening > (lifted(p) ? 13 : 7)) return false;
         waiting = false;
         if (lifted(p)) return beginClimb(p);
         double gap = mob.getDistanceToEntity(p);

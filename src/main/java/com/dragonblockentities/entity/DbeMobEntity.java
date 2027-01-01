@@ -1,31 +1,26 @@
 package com.dragonblockentities.entity;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Iterator;
-import java.util.LinkedHashMap;
+import com.dragonblockentities.presentation.FighterEffects;
+import com.dragonblockentities.roster.LookCatalog;
 import java.util.List;
-import java.util.Map;
 
 import com.dragonblockentities.lib.DbeLog;
-import com.dragonblockentities.lib.ModVars;
+import com.dragonblockentities.model.ModelAssets;
+import com.dragonblockentities.skill.Skill;
 import com.dragonblockentities.skill.SkillRegistry;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
+import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
-import com.dragonblockentities.internal.gecko.core.AnimationState;
 import com.dragonblockentities.internal.gecko.core.IAnimatable;
 import com.dragonblockentities.internal.gecko.core.IAnimationTickable;
-import com.dragonblockentities.internal.gecko.core.PlayState;
-import com.dragonblockentities.internal.gecko.core.builder.AnimationBuilder;
-import com.dragonblockentities.internal.gecko.core.controller.AnimationController;
-import com.dragonblockentities.internal.gecko.core.event.predicate.AnimationEvent;
 import com.dragonblockentities.internal.gecko.core.manager.AnimationData;
 import com.dragonblockentities.internal.gecko.core.manager.AnimationFactory;
 
@@ -45,31 +40,23 @@ import JinRyuu.DragonBC.common.Npcs.EntityDBC;
 public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAnimationTickable {
 
     // ---------------------------------------------------------------- data watcher
-    /** bit 0 casting, bit 1 flying, bit 2 action locked, bit 3 empowered aura, bits 4..6 aura style, bit 7 fast flight. */
-    protected static final int DW_STATE = 24;
-    protected static final int DW_SKILL = 25;
-    protected static final int DW_ACTION = 26;
-    /** 当前一次性动作动画的**编号**（见 {@link #ACTION_NAMES}）。名字不能靠字段同步，必须走 dataWatcher。 */
-    protected static final int DW_ACTION_ID = 27;
-    protected static final int DW_BURST = 28;
-    /** 距离气功发射还剩多少 tick（蓄力进度用；动作锁长度≠蓄力长度，别拿 DW_ACTION 推） */
-    protected static final int DW_CAST = 29;
-    /** Share the existing visual flags slot. Bit zero keeps the original charge timing. */
-    private static final int DW_VISUALS = 30;
-    // EntityDBC uses slot 23. Each end of a throw tracks the other entity for render interpolation.
-    private static final int DW_GRIP = 31;
-    private static final int VISUAL_CHARGE = 1, VISUAL_WINDUP = 2;
-    // Higher bits count relocations. Only a confirmed post-launch rear attack
-    // opts the latest relocation into the departure effect.
-    private static final int VISUAL_REAR = 4, VISUAL_BEAM = 8, BLINK_STEP = 16;
-
-    public static final int STATE_CASTING = 1;
-    public static final int STATE_FLYING = 2;
-    public static final int STATE_ACTION = 4;
-    private static final int STATE_EMPOWERED = 8;
-    private static final int STATE_CHASE_FLIGHT = 0x80;
-    private float flightSlope, rushGlow, prevRushGlow;
-    private int clientPunchHold;
+    // Keep the public and protected constants available to existing integrations.
+    protected static final int DW_STATE = EntitySync.STATE, DW_SKILL = EntitySync.SKILL;
+    protected static final int DW_ACTION = EntitySync.ACTION, DW_ACTION_ID = EntitySync.ACTION_ID;
+    protected static final int DW_BURST = EntitySync.BURST, DW_CAST = EntitySync.CAST;
+    private static final int DW_VISUALS = EntitySync.VISUALS, DW_GRIP = EntitySync.GRIP;
+    int nextTimeSkip;
+    TimeSkip timeSkip;
+    int nextHammer;
+    DbeHammer hammer;
+    void setHammerAway(boolean away) { setVisualBit(EntitySync.HAMMER_AWAY,away); }
+    public boolean hammerAway() { return visualBit(EntitySync.HAMMER_AWAY); }
+    public static final String OUTFIT_TAG = "DbeOutfitWear";
+    public static final int STATE_CASTING = EntitySync.CASTING;
+    public static final int STATE_FLYING = EntitySync.FLYING;
+    public static final int STATE_ACTION = EntitySync.ACTION_LOCK;
+    private static final byte STATUS_KAIOKEN_CALL = 82;
+    private ClientMotion clientMotion;
 
     /**
      * CN: 近战距离阈值 —— **全项目唯一的一套**，以前散落着 1.9 / 2.0 / 2.0 三个值，
@@ -81,6 +68,12 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
      */
     /** 进入近战状态/允许出拳的最大距离（格，实体位置距离）。 */
     public static final float MELEE_ENTER_DISTANCE = 2.2F;
+
+    // Only for canceling uncommitted air strikes after a target escapes.
+    // The attack still needs its own stricter range at startup and contact.
+    boolean outsideAirWindup(EntityLivingBase target) {
+        return air.active() && !target.onGround && getDistanceSqToEntity(target) > 3.3 * 3.3;
+    }
     /** 停步并锁定移动的距离，比进入距离略小，形成滞回。 */
     public static final float MELEE_STOP_DISTANCE = 2.0F;
 
@@ -102,31 +95,6 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
     /** 保底刷新时的随机抖动上限，避免所有怪物同一 tick 同步。 */
     public static final int ANGER_KEEP_ALIVE_JITTER = 400;
 
-    /**
-     * 一次性动作动画名 → 编号。**客户端播放动画只认编号**：
-     * {@code pendingAction} 是服务端字段，同步不到客户端；只同步 tick 数的话
-     * 客户端 {@code actionPredicate} 永远拿到 null → 一次性动画（气功蓄力/出拳/冲刺）在客户端根本不播，
-     * 看上去就是"蓄力/动作毛都没有"。新增动作动画记得往这里加名字（只能追加，不能改顺序）。
-     */
-    private static final String[] ACTION_NAMES = {
-        "ki_wave", "punch_r", "combo1", "combo2", "combo3", "dodge", "dash", "aura_burst", "hurt", "death",
-        "ki_spiritbomb", "absorb", "dash_front", "landing", "evasion_back",
-        // DragonMineZ 气功剪辑（2026-10-14 换的），**换/加动画务必同时加进这张表**，
-        // 否则 startAction(actionId==0) 直接返回 false：服务端照样蓄力+放光球，客户端一个动画都不播。
-        "ki_kame", "ki_bigbang", "ki_barrage", "ki_kienzan", "ki_special_beam",
-        "hit_left", "hit_right", "hit_heavy", "stagger", "recover", "guard",
-        "ki_focus", "power_punch", "push_kick", "uppercut", "rush_jabs", "rush_kick", "guard_hit", "air_retreat",
-        "hit_back", "hit_flank_l", "hit_flank_r", "hit_wall", "hit_floor",
-        "air_slip_up", "air_slip_down", "air_recover",
-        "body_hook", "turn_kick", "lift_dash", "air_hammer", "cross_punch",
-        "low_sweep", null, "air_knee", "angle_step", "ki_snap", "drive_punch", // retired slot kept for packet IDs
-        "burst_hook", "flight_punch", "flank_dash", "flank_punch",
-        "ki_galick", "ki_finalflash", "ki_masenko", "ki_focus_cannon", "lead_jab",
-        "pair_straights", "pair_hook_cross", "pair_roundhouse", "pair_power", "pair_launch",
-        "grab", "grabbed", "ki_ball", "ki_kikoho", "ki_burning", "ki_laser",
-        "broly_catch", "broly_carry", "broly_slam", "broly_throw", "broly_windup"
-    };
-
     private final AnimationFactory factory = new AnimationFactory(this);
 
     private String pendingAction = null;
@@ -136,7 +104,15 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
     final CombatMind mind = new CombatMind(this);
     final CombatDuel duel = new CombatDuel(this);
     final AerialCombat air = new AerialCombat(this);
+    final MovingTarget pursuit = new MovingTarget(this);
     private final SkillExecutor skills = new SkillExecutor(this);
+    public final FighterForms forms = new FighterForms(this);
+
+    void fitForm(float w, float h) {
+        double x=posX, y=posY, z=posZ;
+        setSize(w,h);
+        setPosition(x,y,z);
+    }
 
     protected DbeMobEntity(World world) {
         super(world);
@@ -163,39 +139,12 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
     @Override
     protected void entityInit() {
         super.entityInit();
-        this.dataWatcher.addObject(DW_STATE, Byte.valueOf((byte) 0));
-        this.dataWatcher.addObject(DW_SKILL, Integer.valueOf(-1));
-        this.dataWatcher.addObject(DW_ACTION, Integer.valueOf(0));
-        this.dataWatcher.addObject(DW_ACTION_ID, Integer.valueOf(0));
-        this.dataWatcher.addObject(DW_BURST, Integer.valueOf(0));
-        this.dataWatcher.addObject(DW_CAST, Integer.valueOf(0));
-        this.dataWatcher.addObject(DW_VISUALS, Integer.valueOf(0));
-        this.dataWatcher.addObject(DW_GRIP, Integer.valueOf(-1));
+        EntitySync.register(dataWatcher);
     }
 
-    /** 距离发射的剩余 tick（同步给客户端算蓄力进度） */
-    public void setCastTimer(int ticks) {
-        dataWatcher.updateObject(DW_CAST, Integer.valueOf(Math.max(0, ticks)));
-    }
+    public void setCastTimer(int ticks) { EntitySync.writeCast(dataWatcher, ticks); }
 
-    public int castTimerTicks() {
-        return dataWatcher.getWatchableObjectInt(DW_CAST);
-    }
-
-    /** 动画名 → 编号（0 = 无） */
-    private static int actionId(String name) {
-        if (name == null) return 0;
-        for (int i = 0; i < ACTION_NAMES.length; i++) {
-            if (name.equals(ACTION_NAMES[i])) return i + 1;
-        }
-        return 0;
-    }
-
-    /** 编号 → 动画名（null = 无） */
-    private static String actionName(int id) {
-        if (id <= 0 || id > ACTION_NAMES.length) return null;
-        return ACTION_NAMES[id - 1];
-    }
+    public int castTimerTicks() { return EntitySync.castTime(dataWatcher.getWatchableObjectInt(DW_CAST)); }
 
     @Override
     protected void applyEntityAttributes() {
@@ -221,7 +170,29 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
 
     public boolean isCasting() { return stateBit(STATE_CASTING); }
 
-    public int getCastingSkill() { return dataWatcher.getWatchableObjectInt(DW_SKILL); }
+    public int getCastingSkill() { return Math.max(-1, dataWatcher.getWatchableObjectInt(DW_SKILL)); }
+
+    // DW_SKILL is free during follow-through. -1 is idle, values below -1
+    // carry the successful shot's skill and the action clock at launch.
+    // Both values travel in the existing NPC+ host frame, even to late observers.
+    void markKiRelease(Skill skill) {
+        if (!isActionLocked() || isCasting() || kiReleaseAge() >= 0) return;
+        dataWatcher.updateObject(DW_SKILL, EntitySync.release(actionTicks, skill.id));
+    }
+
+    public int kiReleaseAge() {
+        return isActionLocked() ? EntitySync.releaseAge(dataWatcher.getWatchableObjectInt(DW_SKILL),
+                dataWatcher.getWatchableObjectInt(DW_ACTION)) : -1;
+    }
+
+    public Skill releasedKiSkill() {
+        int id = EntitySync.releaseSkill(dataWatcher.getWatchableObjectInt(DW_SKILL));
+        return id >= 0 && isActionLocked() ? SkillRegistry.byId(id) : null;
+    }
+
+    private void clearKiRelease() {
+        if (dataWatcher.getWatchableObjectInt(DW_SKILL) < -1) dataWatcher.updateObject(DW_SKILL, -1);
+    }
 
     public void setCasting(boolean casting, int skillId) {
         setStateBit(STATE_CASTING, casting);
@@ -232,9 +203,12 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
 
     /** CN: 立即结束当前动作动画。 EN: Stop the current one-shot action immediately. */
     public void cancelAction() {
+        if (timeSkip != null) timeSkip.end();
+        clearKiRelease();
         companion.rescue.stopFollowUp();
         footwork.clear();
         punchTarget = null;
+        breakKick = false;
         actionTicks = 0;
         dataWatcher.updateObject(DW_ACTION, 0);
         meleeActionLock = false;
@@ -242,9 +216,80 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         pendingAction = null;
     }
 
+    public boolean blinkReply() {
+        return isActionLocked() && "lead_jab".equals(getCurrentAction())
+            && (dataWatcher.getWatchableObjectInt(DW_ACTION_ID) & EntitySync.BLINK_REPLY) != 0;
+    }
+    private DbeKiBlast launchedSpirit;
+
+    void followSpirit(DbeKiBlast shot) { launchedSpirit = shot; }
+
+    private void updateSpiritFollow() {
+        if (launchedSpirit == null) return;
+        if (!"ki_press_throw".equals(getCurrentAction())) {
+            launchedSpirit = null;
+            return;
+        }
+        boolean follow = !launchedSpirit.isDead && launchedSpirit.ticksExisted < 50
+                && !reaction.occupied() && spiritRecovery > 0 && isEntityAlive();
+        int id = dataWatcher.getWatchableObjectInt(DW_ACTION_ID);
+        int next = follow ? id | EntitySync.THROW_FOLLOW : id & ~EntitySync.THROW_FOLLOW;
+        if (next != id) dataWatcher.updateObject(DW_ACTION_ID, next);
+        if (!follow) launchedSpirit = null;
+    }
+
+    /** Scoped to one render, without deferring the server's contact tick. */
+    public boolean renderApproach(boolean active) {
+        return playback != null && playback.renderApproach(active);
+    }
+
+    boolean holdingReplyPose() { return clientMotion != null && clientMotion.holdReply(); }
+
+    public int basicMeleeSet() {
+        return EntitySync.meleeSet(dataWatcher.getWatchableObjectInt(DW_ACTION_ID));
+    }
+
+    // Keep the low 16 action bits and four style bits intact. Signed aim and
+    // pressure travel with the existing action frame, including over the NPC+ bridge.
+    void setPressPose(double pitch, double pressure) {
+        int aim = (int)Math.round(MathHelper.clamp_double(pitch, -72, 72) / 2);
+        int load = (int)Math.round(MathHelper.clamp_double(pressure, -1, 1) * 15);
+        int id = dataWatcher.getWatchableObjectInt(DW_ACTION_ID);
+        int next = EntitySync.press(id, aim, load);
+        if (id != next) dataWatcher.updateObject(DW_ACTION_ID, next);
+    }
+
+    public float pressPitch() {
+        return EntitySync.pitch(dataWatcher.getWatchableObjectInt(DW_ACTION_ID));
+    }
+
+    public float pressLoad() {
+        return EntitySync.pressure(dataWatcher.getWatchableObjectInt(DW_ACTION_ID));
+    }
+
+    public static boolean isPressHold(String action) {
+        return "ki_press_single".equals(action) || "ki_press_ball".equals(action) || "ki_press_wave".equals(action);
+    }
+
     /** Starts a one-shot animation; returns false while another action still runs. */
     public boolean startAction(String animationName, int ticks) {
-        int id = actionId(animationName);
+        return startAction(animationName, ticks, 0);
+    }
+
+    private static final String[] LINKED = { null, "pair_link_1", "pair_link_2", "pair_link_3",
+        "pair_link_4", "pair_link_5", "pair_link_6", "pair_link_7", "pair_link_8", "pair_link_9", "pair_link_10" };
+
+    public String linkedMeleeClip(String action) {
+        if (!(isPair(action) || "recover".equals(action)) || !isActionLocked()) return null;
+        int frame = dataWatcher.getWatchableObjectInt(DW_ACTION_ID);
+        int beat = EntitySync.linkedBeat(frame);
+        if (beat == 0 || beat >= LINKED.length || !action.equals(ActionIds.name(EntitySync.clip(frame)))) return null;
+        if ("recover".equals(action)) return beat == 2 ? "pair_reply_2" : beat == 7 ? "pair_reply_7" : null;
+        return LINKED[beat];
+    }
+
+    boolean startAction(String animationName, int ticks, int linkedBeat) {
+        int id = ActionIds.id(animationName);
         if (id == 0) {
             DbeLog.warn("unknown action animation: " + animationName);
             return false;
@@ -254,10 +299,24 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         // CN: 近战连段允许覆盖上一段动作锁，否则 combo2 永远起不来。
         // EN: Allow the next melee combo to replace the previous melee action lock.
         if (stateBit(STATE_ACTION) && actionTicks > 2 && !(meleeAnimation && meleeActionLock)) return false;
+        clearKiRelease();
         this.meleeActionLock = meleeAnimation;
         pendingAction = animationName;
         actionTicks = Math.max(1, ticks);
+        if (MeleeTiming.basic(animationName)) {
+            String key = currentModelKey();
+            actionTicks = MeleeTiming.forMove(key, animationName).duration(animationName, actionTicks);
+            SelectedRoster.Look look = SelectedRoster.get(key);
+            if (look != null && !companion.rescue.active()) {
+                int set = look.meleeBank.basicIndex();
+                if (set > 0) id = EntitySync.withMeleeSet(id, set);
+            }
+        }
         // 动画**名字**必须同步（客户端只认编号）；tick 数给动作锁和蓄力进度用
+        if (linkedBeat > 0 && linkedBeat < LINKED.length && (isPair(animationName)
+                || "recover".equals(animationName) && (linkedBeat == 2 || linkedBeat == 7))) {
+            id = EntitySync.withLinkedBeat(id, linkedBeat);
+        }
         dataWatcher.updateObject(DW_ACTION_ID, Integer.valueOf(id));
         dataWatcher.updateObject(DW_ACTION, Integer.valueOf(actionTicks));
         setStateBit(STATE_ACTION, true);
@@ -266,20 +325,22 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
 
     /** 当前一次性动作动画名：两侧都从 dataWatcher 的编号还原（服务端字段同步不过去） */
     public String getCurrentAction() {
-        return actionName(dataWatcher.getWatchableObjectInt(DW_ACTION_ID));
+        return ActionIds.name(EntitySync.clip(dataWatcher.getWatchableObjectInt(DW_ACTION_ID)));
     }
 
     public int actionTicks() { return actionTicks; }
 
-    public int burstTicks() { return dataWatcher.getWatchableObjectInt(DW_BURST); }
+    public int burstTicks() { return EntitySync.burstTime(dataWatcher.getWatchableObjectInt(DW_BURST)); }
     public boolean gatheringKi() { return isActionLocked() && "ki_focus".equals(getCurrentAction()); }
-    public boolean empowered() { return stateBit(STATE_EMPOWERED); }
-    void syncEmpowered(boolean active) { setStateBit(STATE_EMPOWERED, active); }
+    public boolean empowered() { return stateBit(EntitySync.EMPOWERED); }
+    void syncEmpowered(boolean active) { setStateBit(EntitySync.EMPOWERED, active); }
 
     /** Form selects the materials. Only an active charge, burst or timed mode can light them. */
     public float auraScale() {
-        if (!hasAnyAura() || !isEntityAlive()) return 0;
-        if (gatheringKi()) return 1.55F;
+        if (!isEntityAlive()) return 0;
+        if (forms.remaining()>0 && !forms.returningToBase()) return 1.05F + .45F*(1-forms.remaining()/24F);
+        if (!hasAnyAura()) return 0;
+        if (gatheringKi() && !forms.returningToBase()) return 1.55F;
         if (isChargingKi() && isChargeVisualActive()) return 1.30F;
         if (empowered()) return 1.25F;
         return burstTicks() > 0 ? 1 : 0;
@@ -287,11 +348,12 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
 
     public void auraBurst(int ticks) {
         burstTicks = ticks;
-        dataWatcher.updateObject(DW_BURST, Integer.valueOf(ticks));
+        EntitySync.writeBurst(dataWatcher, ticks);
     }
 
     private String combatTeam = "";
     public final Companion companion = new Companion(this);
+    public final EnemySquad squad = new EnemySquad(this);
 
     public void setCombatTeam(String team) {
         combatTeam = team == null ? "" : team;
@@ -302,21 +364,13 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
     @Override
     public void writeEntityToNBT(net.minecraft.nbt.NBTTagCompound nbt) {
         super.writeEntityToNBT(nbt);
-        nbt.setString("DbeCombatTeam", combatTeam);
-        nbt.setShort("Anger", (short) angerLevel);
-        companion.save(nbt);
-        ki.save(nbt);
-        nbt.setString("DbeAuraStyle", auraStyle().name());
+        EntityPersistence.write(this, nbt);
     }
 
     @Override
     public void readEntityFromNBT(net.minecraft.nbt.NBTTagCompound nbt) {
         super.readEntityFromNBT(nbt);
-        setCombatTeam(nbt.getString("DbeCombatTeam"));
-        companion.load(nbt);
-        ki.load(nbt);
-        setAuraStyle(AuraStyle.parse(nbt.getString("DbeAuraStyle")));
-        angerLevel = companion.bound() ? 0 : nbt.getShort("Anger");
+        EntityPersistence.read(this, nbt);
     }
 
     // EntityDBCNeut privately broadcasts player aggression on hit AND death to
@@ -324,15 +378,228 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
     // NpcBrain handles retaliation. Reject external player targets at all three
     // vanilla entry points, without displacing a legitimate combat target.
     @Override public void setAttackTarget(EntityLivingBase target) {
-        if (!(target instanceof EntityPlayer && companion.bound())) super.setAttackTarget(target);
+        if (combatHost != null && target != null && target != combatHost.getAttackTarget()) return;
+        if (!(target instanceof EntityPlayer && companion.bound() && !companion.berserk())) super.setAttackTarget(target);
+    }
+
+    // A CNPC model is never spawned. Its host owns targeting, movement, health and damage credit.
+    net.minecraft.entity.EntityLiving combatHost;
+    int hostAggroRange = 64;
+    private HostHit hostHit;
+
+    public boolean avoidsHostHit(EntityLivingBase host, DamageSource source) {
+        return HostHit.avoids(this, host, source);
+    }
+
+    public float noteHostHit(EntityLivingBase host, DamageSource source, float incoming) {
+        if (host == null || host != combatHost) return incoming;
+        if (hostHit == null || !hostHit.belongsTo(host)) hostHit = new HostHit(this, host);
+        return hostHit.begin(source, incoming);
+    }
+
+    public float guardHostPunch(EntityLivingBase host, DamageSource source, float amount) {
+        return hostHit != null && hostHit.belongsTo(host) ? hostHit.guard(source, amount) : amount;
+    }
+
+    void finishHostHit(EntityLivingBase host) {
+        if (hostHit != null && hostHit.belongsTo(host)) hostHit.finish();
+    }
+
+    public void tickHost(net.minecraft.entity.EntityLiving host, double damage) {
+        tickHost(host, damage, 64);
+    }
+
+    public void tickHost(net.minecraft.entity.EntityLiving host, double damage, int aggroRange) {
+        if (combatHost != host) hostHit = null;
+        combatHost = host;
+        hostAggroRange = aggroRange;
+        ticksExisted = host.ticksExisted;
+        setPositionAndRotation(host.posX, host.posY, host.posZ, host.rotationYaw, host.rotationPitch);
+        prevPosX = host.prevPosX;
+        prevPosY = host.prevPosY;
+        prevPosZ = host.prevPosZ;
+        rotationYawHead = host.rotationYawHead;
+        renderYawOffset = host.renderYawOffset;
+        motionX = host.motionX;
+        motionY = host.motionY;
+        motionZ = host.motionZ;
+        onGround = host.onGround;
+        fallDistance = host.fallDistance;
+        setHealth(getMaxHealth() * host.getHealth() / Math.max(1f, host.getMaxHealth()));
+        getEntityAttribute(SharedMonsterAttributes.attackDamage).setBaseValue(damage);
+        if (getAttackTarget() != host.getAttackTarget()) {
+            brain.stopCombat();
+            setAttackTarget(host.getAttackTarget());
+        }
+        // Display drivers do not run the native entity's onLivingUpdate.
+        setVisualBit(EntitySync.ALERT, getAttackTarget() != null && getAttackTarget().isEntityAlive());
+        finishHostHit(host);
+        // The display model never runs onLivingUpdate, including flight detection.
+        air.observe(getAttackTarget());
+        // PathNavigate checks the driver's footing when finding a route, then
+        // the NPC's footing when advancing it. NPC+ can clear its flag even on
+        // level terrain; repair it only for a fighter standing on a real floor.
+        if (!onGround && !getProfile().role.ordinary() && !isFlightActive() && MovingTarget.grounded(host))
+            onGround = true;
+        tickCombat();
+        syncHostPosition();
+        host.motionX = motionX;
+        host.motionY = motionY;
+        host.motionZ = motionZ;
+        host.rotationYaw = rotationYaw;
+        host.rotationPitch = rotationPitch;
+        host.renderYawOffset = renderYawOffset;
+        host.rotationYawHead = rotationYawHead;
+        host.fallDistance = fallDistance;
+        if (!getNavigator().noPath()) {
+            if (!host.onGround && onGround && brain.state() == NpcBrain.State.CHASE && !isFlightActive()
+                    && !getProfile().role.ordinary() && MovingTarget.grounded(host)) host.onGround = true;
+            if (host.getNavigator().getClass() != getNavigator().getClass()) {
+                // NPC+ flying navigation casts setPath's argument to NPCPath.
+                // Keep the driver's ground route, passing just its next point to
+                // the host. Asking the flying navigator to replan would cut over walls.
+                host.getNavigator().clearPathEntity();
+                getNavigator().onUpdateNavigation();
+                getMoveHelper().setMoveTo(posX, posY, posZ, 0);
+                if (!getNavigator().noPath()) {
+                    net.minecraft.util.Vec3 point = getNavigator().getPath().getPosition(host);
+                    if (point != null && pursuit.runToWaypoint(point)) {
+                        host.motionX = host.motionZ = 0;
+                    } else if (point != null) {
+                        host.getMoveHelper().setMoveTo(point.xCoord, point.yCoord, point.zCoord, 1);
+                    }
+                }
+            } else if (host.getNavigator().getPath() != getNavigator().getPath())
+                host.getNavigator().setPath(getNavigator().getPath(), 1);
+        } else {
+            host.getNavigator().clearPathEntity();
+            if (brain.state() != NpcBrain.State.CHARGE && !pursuit.movedThisTick()
+                    && getMoveHelper().isUpdating() && getMoveHelper().getSpeed() > 0
+                    && (getProfile().role != CombatRole.CIVILIAN || brain.state() == NpcBrain.State.RESCUE)
+                    && !strikeCommitted() && !isActionLocked() && getAttackTarget() != null) {
+                EntityLivingBase target = getAttackTarget();
+                host.getMoveHelper().setMoveTo(target.posX, hasFlightAbility() ? target.posY : host.posY, target.posZ, 1);
+            }
+        }
+    }
+
+    // A flying NPC+ host can have zero gravity. After the final approach
+    // tick it can then stay just above melee footing forever. Settle only a
+    // short hover above a real floor and let collisions choose the endpoint.
+    private void landCombatHost() {
+        // The driver's navigator accepts support within .08, even before
+        // collision. Read the host's actual footing for the final fraction.
+        if (combatHost.onGround || air.active() || !hasFlightAbility() || combatHost.hurtTime > 0
+                || brain.state() != NpcBrain.State.CHASE && brain.state() != NpcBrain.State.MELEE
+                || isActionLocked() || isCasting() || strikeCommitted() || scriptedTicks > 0
+                || reaction.holdingGround() || reaction.occupied() || reaction.underBeam()
+                || motionY > .001 || motionY < -.09 || combatHost.isRiding()
+                || combatHost.riddenByEntity != null || combatHost.isInWater()) return;
+        EntityLivingBase target = getAttackTarget();
+        if (!(target instanceof EntityPlayer)) return;
+        double offset = Math.abs(target.boundingBox.minY - boundingBox.minY);
+        if (offset > 1.1 || onGround && offset < .001) return;
+        // A purely horizontal player step can clear onGround for the whole
+        // chase. Confirm support under the feet without changing that flag.
+        // An explicitly flying player can skim the very same runway.
+        if (!target.onGround && (AerialCombat.playerFlying((EntityPlayer)target)
+                || !MovingTarget.grounded(target))) return;
+        AxisAlignedBB sole = AxisAlignedBB.getBoundingBox(posX-.05, boundingBox.minY-1.08, posZ-.05,
+                posX+.05, boundingBox.minY, posZ+.05);
+        if (!worldObj.getCollidingBoundingBoxes(combatHost, sole).isEmpty())
+            moveInFlight(0, -.34, 0);
+    }
+
+    private void syncHostPosition() {
+        if (combatHost != null && (posX != combatHost.posX || posY != combatHost.posY || posZ != combatHost.posZ))
+            combatHost.setPosition(posX, posY, posZ);
+    }
+
+    public void detachHost() {
+        brain.stopCombat();
+        setVisualBit(EntitySync.ALERT, false);
+        air.observe(null);
+        pursuit.observe(null, false);
+        interruptForHit();
+        forms.detachHost();
+        combatHost = null;
+        hostAggroRange = 64;
+        hostHit = null;
+    }
+
+    // Server and client must agree when to hand off to another animation.
+    public boolean usesFlightTrack() {
+        if (!isActionLocked()) return !isCasting();
+        String action = getCurrentAction();
+        // Finish the approach before a grab. A confirmed hold then owns both bodies.
+        if ("grab".equals(action)) return dataWatcher.getWatchableObjectInt(DW_GRIP) < 0;
+        return performingPair() || "lead_jab".equals(action) || "cross_punch".equals(action)
+                || "recover".equals(action);
+    }
+
+    public boolean trackingFastTarget() {
+        // Keep publishing the real separation while the victim flies away.
+        // Stopping on contact snaps the attacker back to its lagging vanilla position.
+        if (isActionLocked() && "vanish_kick".equals(getCurrentAction())) return true;
+        if (air.active()) return false; // FlightFrame goes only to the chased player.
+        return pursuit.movedThisTick() || performingStrike() && (pursuit.chasingRunner(getAttackTarget())
+                || pursuit.followingStrike() && strikeCommitted());
+    }
+
+    /** Injury and fatigue use current health. Only clothing remembers past damage. */
+    public static int injuryStage(float health, float maximum) {
+        if (!(maximum > 0) || health > .75F * maximum) return 0;
+        float ratio = health / maximum;
+        return ratio <= .1F ? 4 : ratio <= .25F ? 3 : ratio <= .5F ? 2 : 1;
+    }
+
+    public int outfitWear() {
+        return EntitySync.wear(dataWatcher.getWatchableObjectInt(DW_VISUALS));
+    }
+
+    /** Restore one fighter or one detached UI preview. Never share state between looks. */
+    public void setOutfitWear(int value) {
+        if (value < 0 || value > 4) value = 0;
+        if (value > 0) {
+            FighterPowers.Trait trait = powers.trait();
+            if (trait == FighterPowers.Trait.BUU || trait == FighterPowers.Trait.ZAMASU) value = 0;
+        }
+        int bits = dataWatcher.getWatchableObjectInt(DW_VISUALS);
+        int next = EntitySync.withWear(bits, value);
+        if (bits != next) dataWatcher.updateObject(DW_VISUALS, next);
+    }
+
+    public void rememberOutfit(float health, float maximum) {
+        if (!(health > 0)) return;
+        int stage = injuryStage(health, maximum);
+        if (stage > outfitWear()) setOutfitWear(stage);
+    }
+
+    /** During an active fight the AI task sends the outfit with movement and pose. */
+    public boolean drivingHost(net.minecraft.entity.EntityLiving host) {
+        return combatHost == host;
+    }
+
+    // Keep the outfit when the AI releases its combat effects.
+    public int[] hostResetFrame() {
+        return EntitySync.reset(dataWatcher.getWatchableObjectInt(DW_VISUALS));
+    }
+
+    // The host's existing metadata already occupies these watcher indices.
+    public int[] hostFrame() {
+        return EntitySync.capture(dataWatcher);
+    }
+
+    public void applyHostFrame(int[] state) {
+        EntitySync.apply(dataWatcher, state);
     }
 
     @Override public void setRevengeTarget(EntityLivingBase target) {
-        if (!(target instanceof EntityPlayer && companion.bound())) super.setRevengeTarget(target);
+        if (!(target instanceof EntityPlayer && companion.bound() && !companion.berserk())) super.setRevengeTarget(target);
     }
 
     @Override public void setTarget(Entity target) {
-        if (!(target instanceof EntityPlayer && companion.bound())) super.setTarget(target);
+        if (!(target instanceof EntityPlayer && companion.bound() && !companion.berserk())) super.setTarget(target);
     }
 
     @Override protected Entity findPlayerToAttack() { return null; }
@@ -345,34 +612,93 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
     void blinkTo(double x, double y, double z) {
         setPositionAndUpdate(x, y, z);
         int bits = dataWatcher.getWatchableObjectInt(DW_VISUALS);
-        dataWatcher.updateObject(DW_VISUALS, (bits + BLINK_STEP) & ~VISUAL_REAR);
+        dataWatcher.updateObject(DW_VISUALS, EntitySync.nextBlink(bits));
     }
 
-    public int blinkSequence() { return dataWatcher.getWatchableObjectInt(DW_VISUALS) >>> 4; }
-    public boolean rearStrikeBlink() { return visualBit(VISUAL_REAR); }
-    void markRearStrikeBlink() { setVisualBit(VISUAL_REAR, true); }
+    public int blinkSequence() { return EntitySync.blink(dataWatcher.getWatchableObjectInt(DW_VISUALS)); }
+    public boolean rearStrikeBlink() { return visualBit(EntitySync.REAR); }
+    void markRearStrikeBlink() { setVisualBit(EntitySync.REAR, true); }
 
     public void teleportBehindTarget() {
         teleportBehind(getAttackTarget(), false);
     }
 
+    private int breakFollowUntil, breakOpponent = -1;
+
+    void closeRiposte(EntityLivingBase target, boolean afterStep) {
+        if (punchTarget != null || skills.isBusy() || skills.isWaveActive()
+                || getDistanceToEntity(target) > MELEE_ENTER_DISTANCE || !air.aligned(target)
+                || isActionLocked() && !"guard_hit".equals(getCurrentAction())) return;
+        // A confirmed parry recovers the interrupted jab, not a skill or a throw.
+        cancelAction();
+        meleeCooldown = meleeComboIndex = 0;
+        if (!startPunch(target, afterStep)) return;
+        // Give the fighter a follow-up after a parry without making it a
+        // guaranteed chain. Slow rigs keep their original recovery.
+        if (!afterStep) meleeCooldown = Math.max(meleeCooldown,
+                MeleeTiming.forMove(currentModelKey(), getCurrentAction()) == MeleeTiming.FIGHTER ? 9 : 12);
+        else {
+            // One linked follow-up on a clean break, then leave an opening
+            // instead of replacing the player's stun lock with our own.
+            breakOpponent = target.getEntityId();
+            breakFollowUntil = ticksExisted + meleeCooldown + 3;
+        }
+    }
+
+    private boolean tapOpening;
+
+    void punishTap(EntityPlayer target) {
+        if (punchTarget != null || skills.isBusy() || skills.isWaveActive() || isActionLocked()
+                || !air.aligned(target) || !CombatRules.canHit(this, target)) return;
+        boolean blink = counterEnergy.ready() && getProfile().canTeleport && teleportBehind(target, true);
+        if (blink) {
+            counterEnergy.spend();
+            syncHostPosition();
+            markRearStrikeBlink();
+        }
+        if (getDistanceToEntity(target) > MELEE_ENTER_DISTANCE) return;
+        meleeCooldown = meleeComboIndex = 0;
+        tapOpening = true;
+        try {
+            startPunch(target, true);
+        } finally {
+            tapOpening = false;
+        }
+    }
+
     void guardRiposte(EntityLivingBase target) {
-        if (meleeCooldown > 0 || punchTarget != null || skills.isBusy() || skills.isWaveActive()
+        if (!counterEnergy.ready() || meleeCooldown > 0 || punchTarget != null || skills.isBusy() || skills.isWaveActive()
                 || isActionLocked() && !"guard_hit".equals(getCurrentAction())) return;
         if (!teleportBehind(target, true)) return;
+        counterEnergy.spend();
+        syncHostPosition();
         cancelAction();
         meleeComboIndex = 0;
-        if (attackEntityAsMob(target)) ki.pay(com.dragonblockentities.skill.SkillRegistry.TELEPORT);
+        boolean direct = target instanceof EntityPlayer && MeleeTiming.forMove(currentModelKey(), "lead_jab") == MeleeTiming.FIGHTER;
+        if (startPunch(target, false, direct)) {
+            markRearStrikeBlink();
+            // Allow the defender to act after hitstun before linking a second strike.
+            meleeCooldown = Math.max(meleeCooldown, 15);
+            // The guard impact is the tell. Resolve once at the safe arrival point,
+            // through the same arc, damage, block and clash checks as a normal jab.
+            if (direct) {
+                dataWatcher.updateObject(DW_ACTION_ID, dataWatcher.getWatchableObjectInt(DW_ACTION_ID) | EntitySync.BLINK_REPLY);
+                punchWindup = 0;
+                resolvePunch();
+            }
+        }
     }
 
     private boolean teleportBehind(EntityLivingBase target, boolean counter) {
-        if (!moveBehind(target, counter, counter ? 1.20 : 1.65)) return false;
+        if (!moveBehind(target, counter, counter ? Math.max(1.04, (width + target.width) * .5 + .04) : 1.65)) return false;
         playSound("jinryuudragonbc:DBC3.teleport", 1, 1);
         return true;
     }
 
     boolean moveBehind(EntityLivingBase target, boolean counter, double distance) {
         if (worldObj.isRemote || reaction.holdingGround() || !getProfile().canTeleport || !CombatRules.canHit(this, target)) return false;
+        boolean grounded = !hasFlightAbility();
+        if (grounded && Math.abs(target.boundingBox.minY - boundingBox.minY) > 1) return false;
         int[] turns = counter ? new int[]{0, 25, -25, 45, -45} : new int[]{0, 45, -45, 90, -90};
         for (int turn : turns) {
             double angle = Math.toRadians(target.rotationYaw + turn);
@@ -381,15 +707,20 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
             double y = target.boundingBox.minY;
             int ix = (int)Math.floor(x), iy = (int)Math.floor(y), iz = (int)Math.floor(z);
             if (!worldObj.checkChunksExist(ix-1, iy, iz-1, ix+1, iy+2, iz+1)) continue;
-            net.minecraft.util.AxisAlignedBB box = boundingBox.getOffsetBoundingBox(x - posX, y - posY, z - posZ);
-            if (!worldObj.checkNoEntityCollision(box, this) || !worldObj.getCollidingBoundingBoxes(this, box).isEmpty()
+            EntityLivingBase body = combatHost == null ? this : combatHost;
+            AxisAlignedBB box = body.boundingBox.getOffsetBoundingBox(x - body.posX, y - body.boundingBox.minY, z - body.posZ);
+            if (!worldObj.checkNoEntityCollision(box, body) || !worldObj.getCollidingBoundingBoxes(body, box).isEmpty()
                     || worldObj.isAnyLiquid(box) || worldObj.func_147470_e(box)) continue;
-            if (worldObj.rayTraceBlocks(net.minecraft.util.Vec3.createVectorHelper(x, y + getEyeHeight(), z),
+            if (CombatRules.obstruction(worldObj, Vec3.createVectorHelper(x, y + getEyeHeight(), z),
                     net.minecraft.util.Vec3.createVectorHelper(target.posX, target.posY + target.getEyeHeight(), target.posZ)) != null) continue;
-            if (target.onGround && worldObj.getCollidingBoundingBoxes(this, box.getOffsetBoundingBox(0, -.3, 0)).isEmpty()) continue;
+            if (grounded ? !hasLandingSupport(box) : target.onGround
+                    && worldObj.getCollidingBoundingBoxes(body, box.getOffsetBoundingBox(0, -.3, 0)).isEmpty()) continue;
             getNavigator().clearPathEntity();
             blinkTo(x, y, z);
             motionX = motionY = motionZ = fallDistance = 0;
+            // A throw can end on the floor while the pursuer is still flying.
+            // Re-evaluate the landing before testing a same-tick rear punch.
+            if (target.onGround && air.active()) air.observe(target);
             faceEntity(target, 180, 90);
             rotationYawHead = renderYawOffset = rotationYaw;
             return true;
@@ -397,51 +728,118 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         return false;
     }
 
+    // A wall grazing the side of the destination must not count as a floor.
+    // A planted heel is enough to punch from an edge. Landing, lunging
+    // and teleporting still use the stricter support under the centre.
+    @Override
+    public boolean canEntityBeSeen(Entity target) {
+        return CombatRules.obstruction(worldObj,
+                Vec3.createVectorHelper(posX, posY + getEyeHeight(), posZ),
+                Vec3.createVectorHelper(target.posX, target.posY + target.getEyeHeight(), target.posZ)) == null;
+    }
+
+    private boolean plantedForPunch() {
+        AxisAlignedBB box = boundingBox;
+        AxisAlignedBB sole = AxisAlignedBB.getBoundingBox(
+                box.minX, box.minY - .12, box.minZ, box.maxX, box.minY, box.maxZ);
+        return !worldObj.getCollidingBoundingBoxes(combatHost == null ? this : combatHost, sole).isEmpty();
+    }
+
+    boolean hasLandingSupport(AxisAlignedBB box) {
+        double x = (box.minX + box.maxX) * .5, z = (box.minZ + box.maxZ) * .5;
+        AxisAlignedBB foot = AxisAlignedBB.getBoundingBox(x-.05, box.minY-.3, z-.05, x+.05, box.minY, z+.05);
+        return !worldObj.getCollidingBoundingBoxes(combatHost == null ? this : combatHost, foot).isEmpty();
+    }
+
     // ---------------------------------------------------------------- profile-driven state
 
+    /** Translate only the generated companion suffix on the client. The
+     * server and NBT retain the owner's original name and model identity. */
+    @Override public String getCommandSenderName() {
+        String raw=super.getCommandSenderName();
+        if(worldObj==null || !worldObj.isRemote || !hasCustomNameTag() || !raw.startsWith("§b")) return raw;
+        int i=raw.indexOf(" · ",2);
+        if(i<3) return raw;
+        LookCatalog.Look look=LookCatalog.get(currentModelKey());
+        if(look==null) return raw;
+        String suffix=raw.substring(i+3), person=PartnerStory.person(look);
+        if(suffix.equals(person)) return raw.substring(0,i+3)+com.dragonblockentities.DbeText.text(person);
+        if(suffix.equals(look.label)) return raw.substring(0,i+3)+com.dragonblockentities.DbeText.look(look.key);
+        return raw;
+    }
+
     public String currentModelKey() {
-        return getProfile().modelKey;
+        String form=forms==null?null:forms.key();
+        return form==null || form.equals(getProfile().registryName) ? getProfile().modelKey : form;
     }
 
     public String currentTextureKey() {
-        return getProfile().textureKey;
+        String form=forms==null?null:forms.key();
+        return form==null || form.equals(getProfile().registryName) ? getProfile().textureKey : form;
     }
 
     public float[] currentScale() {
-        MobProfile profile = getProfile();
-        SelectedRoster.Look appearance = SelectedRoster.get(profile.registryName);
-        return appearance==null ? profile.modelScale : appearance.scale;
+        SelectedRoster.Look appearance = SelectedRoster.get(forms.key());
+        float[] scale = appearance==null ? getProfile().modelScale : appearance.scale;
+        return forms.size()==1 ? scale : new float[]{scale[0]*forms.size()};
     }
 
     public AuraStyle auraStyle() {
-        return AuraStyle.byId((dataWatcher.getWatchableObjectByte(DW_STATE) >>> 4) & 7);
+        return resolveAura(AuraStyle.byId(EntitySync.aura(dataWatcher.getWatchableObjectByte(DW_STATE))));
+    }
+
+    AuraStyle resolveAura(AuraStyle style) {
+        // Local display actors do not receive spawn metadata. BASE is also the
+        // default in old saves and before the first NPC+ frame. A BASE look
+        // keeps its own profile colour (including evolved Vegeta).
+        if (forms != null && (style == AuraStyle.BASE || forms.friezaLine()
+                && (style == AuraStyle.FRIEZA_GOLD || style == AuraStyle.FRIEZA_BLACK))) {
+            SelectedRoster.Look look = SelectedRoster.get(forms.key());
+            if (look != null) return look.aura;
+        }
+        return style;
     }
 
     // A form change selects a visual style explicitly. Ki amount and power-up never change it.
     public void setAuraStyle(AuraStyle style) {
         if (worldObj.isRemote) return;
         int flags = dataWatcher.getWatchableObjectByte(DW_STATE) & 0xff;
-        int value = (flags & ~0x70) | ((style == null ? 0 : style.id) << 4);
+        int value = EntitySync.withAura(flags, style == null ? 0 : style.id);
         if (flags != value) dataWatcher.updateObject(DW_STATE, (byte)value);
+    }
+
+    /** Visual profile for either end of a form transition, independent of spawn stats. */
+    public static MobProfile auraProfile(String key) {
+        return MobProfiles.byName().get(key);
+    }
+
+    // A fighter spawned in a higher form keeps its original combat profile
+    // when reverting. Resolve the base light against the displayed form.
+    private MobProfile baseAuraProfile() {
+        MobProfile spawn = getProfile();
+        if (forms == null) return spawn;
+        String key = forms.key();
+        if (key.equals(spawn.registryName)) return spawn;
+        return MobProfiles.byName().getOrDefault(key, spawn);
     }
 
     public int currentAuraColor() {
         AuraStyle style = auraStyle();
-        return style == AuraStyle.BASE ? getProfile().auraRGB() : style.color;
+        return style == AuraStyle.BASE ? baseAuraProfile().auraRGB() : style.color;
     }
 
     /** Second aura colour (flame core / lightning glow), falls back to the primary one. */
     public int currentAuraColor2() {
         AuraStyle style = auraStyle();
-        return style == AuraStyle.BASE ? getProfile().auraRGB2() : style.accent;
+        return style == AuraStyle.BASE ? baseAuraProfile().auraRGB2() : style.accent;
     }
 
     public boolean currentAuraLightning() {
-        return getProfile().auraLightning;
+        return baseAuraProfile().auraLightning;
     }
 
     public boolean hasAnyAura() {
-        return auraStyle() != AuraStyle.BASE || getProfile().hasAura();
+        return auraStyle() != AuraStyle.BASE || baseAuraProfile().hasAura();
     }
 
     /** Inherited DBC aggression timer, independent of aura visibility. */
@@ -452,24 +850,6 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
     // ---------------------------------------------------------------- tick
 
     private int noSkillTicks;
-
-    /**
-     * CN: 测试专用 —— 冻结 AI（不追击、不出拳、不抽技能），但**保留施法**。
-     *     卡片要「强制放某个技能并看清光带」时用：AI 正常跑的话会追过来，
-     *     中途进 DASH/MELEE 把强制施法打断（K-001 蓄力到 19/37 tick 就被 cancelCast 掐掉）。
-     *     只给 testcard 用，游戏逻辑不读它。
-     * EN: Test-only AI freeze: no chasing / melee / skill draws, but casting still works.
-     *     Without it a forced cast gets interrupted by the AI closing in.
-     */
-    private boolean aiFrozenForTest = false;
-
-    public void setAiFrozenForTest(boolean frozen) {
-        this.aiFrozenForTest = frozen;
-    }
-
-    public boolean isAiFrozenForTest() {
-        return aiFrozenForTest;
-    }
 
     // ---- scripted movement: heavy-hit absorb / dashes / evasion ----
     private int scriptedTicks;
@@ -504,6 +884,27 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         return id < 0 ? null : worldObj.getEntityByID(id);
     }
 
+    public boolean holdingForHakai() {
+        return isActionLocked() && "ki_press_single".equals(getCurrentAction())
+                && dataWatcher.getWatchableObjectInt(DW_GRIP) >= 0;
+    }
+
+    /** The visible action clock is replicated to each tracking client. */
+    public float hakaiAge(float partial) {
+        // The action lock has three grace ticks. They are not part of the effect.
+        int remaining = dataWatcher.getWatchableObjectInt(DW_ACTION);
+        return Math.max(0, Math.min(Hakai.TICKS, Hakai.HOLD_TICKS - remaining - 1 + partial));
+    }
+
+    public double hakaiLift(float partial) {
+        Entity other = holdingForHakai() ? gripPartner() : null;
+        return other == null ? 0 : Hakai.lift(this, other, hakaiAge(partial));
+    }
+
+    public boolean tossing() {
+        return isCasting() && getCastingSkill() == SkillRegistry.GIANT_TOSS.id;
+    }
+
     public boolean carryingForDrive() {
         if (!isActionLocked() || getCastingSkill() != SkillRegistry.BROLY_GRAB.id) return false;
         String action = getCurrentAction();
@@ -515,14 +916,18 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
     }
 
     public float grabYaw(float partial) {
-        if (isCasting() && getCastingSkill() == com.dragonblockentities.skill.SkillRegistry.GRAB.id)
+        if (isCasting() && getCastingSkill() == com.dragonblockentities.skill.SkillRegistry.GRAB.id) {
+            Entity partner = gripPartner();
+            if (partner == null || !partner.isEntityAlive()) return 0;
             return SpinThrow.angle(SpinThrow.RELEASE - castTimerTicks() - 1 + partial);
+        }
         if (!isActionLocked() || !"grab".equals(getCurrentAction())) return 0;
         int remaining = dataWatcher.getWatchableObjectInt(DW_ACTION);
+        if (remaining > SkillRegistry.GRAB.animTicks - SpinThrow.RELEASE + 1) return 0;
         return SpinThrow.angle(com.dragonblockentities.skill.SkillRegistry.GRAB.animTicks - remaining - 1 + partial);
     }
 
-    private boolean beingThrown() {
+    boolean beingThrown() {
         return isActionLocked() && ("grabbed".equals(getCurrentAction())
                 || "hit_heavy".equals(getCurrentAction()) && gripPartner()!=null);
     }
@@ -543,7 +948,39 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
     private boolean meleeActionLock;
     private int dbcAiTuneTimer;
     private final NpcBrain brain = new NpcBrain(this);
+    final CounterEnergy counterEnergy = new CounterEnergy();
+    final FighterPowers powers = new FighterPowers(this);
+
+    public void tickHostPowers(EntityLivingBase host, boolean killed) {
+        if (killed || !host.isEntityAlive()) {
+            powers.resetHost(host);
+            return;
+        }
+        counterEnergy.tick();
+        powers.tick(host);
+    }
+
+    // A shot can approach a passive host before NPC+ decides to fight. Its
+    // unspawned model has no action clock until the Fight task starts.
+    public boolean tickIdleIntake() {
+        if (combatHost!=null || !isActionLocked() || !KiAbsorption.ACTION.equals(getCurrentAction())) return false;
+        tickActionClock();
+        return true;
+    }
+    void sustainIntake(int remaining) {
+        if (remaining>actionTicks && isActionLocked() && KiAbsorption.ACTION.equals(getCurrentAction())) {
+            actionTicks=remaining;
+            dataWatcher.updateObject(DW_ACTION, actionTicks);
+        }
+    }
     final HitResponse reaction = new HitResponse(this);
+    PlayerMelee comboContact;
+    Clash contest;
+
+    boolean meetsPunch(EntityPlayer player) {
+        return punchTarget == player && punchWindup > 0 && punchWindup <= 2 && canLandStrike(player);
+    }
+    final PlayerEvasion evasion = new PlayerEvasion(this);
     /** 真正离地 tick 数，用于过滤台阶造成的单 tick onGround 抖动。 */
     private int airborneTicks;
     private float maxAirFall;
@@ -561,14 +998,15 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
     private boolean shouldLockMovement() {
         // CN: 近战动作允许移动（边跑边打）；其它动作/施法/光柱仍然锁。
         // EN: Melee actions may move; casting and other one-shot actions still lock.
-        if (aiFrozenForTest || air.active() || footwork.active() || punchTarget instanceof EntityPlayer || duel.launch.pursuing()
+        if (air.active() || footwork.active() || punchTarget instanceof EntityPlayer || duel.launch.dashing()
                 || reaction.holdingGround() || reaction.occupied() || isCasting()
                 || skills.inPlayerCombo() || skills.isWaveActive()) {
             return true;
         }
         EntityLivingBase melee = getAttackTarget();
         if ((brain.state() == NpcBrain.State.MELEE || brain.state() == NpcBrain.State.RESCUE) && melee != null
-                && getDistanceToEntity(melee) < MELEE_STOP_DISTANCE) {
+                && (getProfile().role.ordinary() ? OrdinaryCombat.inReach(this, melee)
+                        : getDistanceToEntity(melee) < MELEE_STOP_DISTANCE)) {
             return true;
         }
         return isActionLocked() && !meleeActionLock;
@@ -576,7 +1014,8 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
 
     /** CN: 开始一段脚本位移。 EN: Start a scripted horizontal movement. */
     private void startScriptedMove(String animation, int ticks, double dx, double dz, double distance, int mode) {
-        if (mode != 1 && reaction.holdingGround()) return;
+        if (mode != 1 && getProfile().role.ordinary()) return;
+        if (mode != 1 && (reaction.holdingGround() || !hasFlightAbility() && !hasLandingSupport(boundingBox))) return;
         double len = Math.sqrt(dx * dx + dz * dz);
         if (len < 1.0E-4D) {
             return;
@@ -616,7 +1055,7 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
     }
 
     void recoverSpiritBomb(int ticks) {
-        if (onGround) return;
+        if (onGround || !hasFlightAbility()) return;
         EntityLivingBase target = getAttackTarget();
         boolean close = target != null && target.posY <= posY + 1 && getDistanceToEntity(target) <= 10;
         spiritRecovery = close ? 1 : ticks + 1;
@@ -625,6 +1064,7 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
 
     /** Short hover for an ordinary ranged attack cast in flight. */
     public void startSpiritHover(int ticks) {
+        if (!hasFlightAbility()) return;
         // CN: 玩家在地面且距离 10 格内时不悬停，避免“近距离贴地飞”。
         // EN: No hover when the grounded target is within 10 blocks.
         EntityLivingBase target = getAttackTarget();
@@ -635,6 +1075,27 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         }
         this.airHoverTicks = Math.max(this.airHoverTicks, ticks);
         this.fallDistance = 0.0F;
+    }
+
+    // Four vulnerable steps toward a shoulder, keeping the opponent in
+    // front. Commit once so turning or backing out can beat the follow-up.
+    boolean stepInside(EntityPlayer p, boolean clinch) {
+        if (scriptedTicks > 0 || (!onGround && !air.active()) || !canEntityBeSeen(p)
+                || reaction.holdingGround() || companion.rescue.active()) return false;
+        double dx = p.posX - posX, dz = p.posZ - posZ, gap = Math.hypot(dx, dz);
+        if (gap < .7 || gap > MELEE_ENTER_DISTANCE || Math.abs(p.posY - posY) > .8) return false;
+        double side = clinch ? .68 : .44;
+        double radius = Math.min(gap, clinch ? 1.36 : 1.58);
+        double forward = gap - Math.sqrt(radius * radius - side * side);
+        if (dx * duel.read.leadZ() - dz * duel.read.leadX() > 0) side = -side;
+        for (int n = 0; n < 2; n++, side = -side) {
+            double x = (forward * dx - side * dz) / gap;
+            double z = (forward * dz + side * dx) / gap;
+            if (!pursuit.laneClear(x, 0, z, air.active())) continue;
+            startScriptedMove("angle_step", 4, x, z, Math.hypot(x, z), 3);
+            return scriptedTicks > 0;
+        }
+        return false;
     }
 
     // A missed intercept leaves a short, vulnerable lateral recovery.
@@ -648,12 +1109,29 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
             double x = (-dz * side - .18 * dx) / len, z = (dx * side - .18 * dz) / len;
             if (EscapeRoute.safeStep(this, x*.5, 0, z*.5, !air.active())
                     && EscapeRoute.safeStep(this, x, 0, z, !air.active())) {
-                startScriptedMove("angle_step", 6, x, z, 1, 3);
+                startScriptedMove("angle_step", 4, x, z, 1, 3);
+                if (scriptedTicks > 0) soundRush(false);
                 meleeComboIndex = 0;
                 return scriptedTicks > 0;
             }
         }
         return false;
+    }
+
+    boolean stepOutForShot(EntityLivingBase target, double distance) {
+        if (scriptedTicks > 0 || !hasLandingSupport(boundingBox)) return false;
+        double dx = posX - target.posX, dz = posZ - target.posZ;
+        double length = Math.hypot(dx, dz);
+        if (length < .1 || !EscapeRoute.clear(this, dx / length, 0, dz / length)) {
+            // Directly overhead or backed against a wall. Probe a lateral exit.
+            Vec3 side = EscapeRoute.choose(this, target);
+            if (side == null) return false;
+            dx = side.xCoord;
+            dz = side.zCoord;
+        }
+        // tickScriptedMove rechecks collision, liquid and foot support at each step.
+        startScriptedMove("evasion_back", 12, dx, dz, distance, 3);
+        return scriptedTicks > 0;
     }
 
     void withdrawForKi(EntityLivingBase target, double distance) {
@@ -684,6 +1162,52 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         skills.cancelCast();
         this.cancelAction();
         startScriptedMove("absorb", 40, posX - sourceEntity.posX, posZ - sourceEntity.posZ, distance, 1);
+    }
+
+    void kaiokenStep(double x, double y, double z) {
+        // Use vanilla collision resolution for the lunge, bypassing only our own cast lock.
+        super.moveEntity(x, y, z);
+        motionX = motionY = motionZ = fallDistance = 0;
+    }
+
+    // One-shot status prevents replay when a client starts tracking mid-combo.
+    void startKaiokenCall() {
+        worldObj.setEntityState(this, STATUS_KAIOKEN_CALL);
+    }
+
+    @Override
+    @cpw.mods.fml.relauncher.SideOnly(cpw.mods.fml.relauncher.Side.CLIENT)
+    public void handleHealthUpdate(byte status) {
+        if (status == STATUS_KAIOKEN_CALL) {
+            if (kaiokenActive()) FighterEffects.current().charge(this, SkillRegistry.KAIOKEN_ATTACK);
+            return;
+        }
+        super.handleHealthUpdate(status);
+    }
+
+    public boolean kaiokenActive() {
+        return isCasting() && (getCastingSkill() == SkillRegistry.KAIOKEN_ATTACK.id || kaiokenWave());
+    }
+
+    public boolean kaiokenWave() {
+        return isActionLocked() && "kaioken_kame".equals(getCurrentAction());
+    }
+
+    void brakeForCharge(EntityLivingBase target) {
+        // A flying-capable NPC+ host can retain 91% of its horizontal speed
+        // even on a level floor. Clearing the driver's path is not sufficient.
+        // Only brake the part of its approach that would close the safe gap.
+        // The host can hover just off the ground before DBE takes flight.
+        if (combatHost == null || combatHost.hurtTime > 0 || air.active()) return;
+        double dx = target.posX - posX, dz = target.posZ - posZ;
+        double flat = dx * dx + dz * dz;
+        if (flat < 1.0E-6) return;
+        double closing = (dx * motionX + dz * motionZ) / flat;
+        if (closing > 0) {
+            motionX -= dx * closing;
+            motionZ -= dz * closing;
+        }
+        combatHost.getMoveHelper().setMoveTo(posX, posY, posZ, 0);
     }
 
     void stopForImpact() {
@@ -733,6 +1257,8 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
             return;
         }
         double step = Math.min(scriptedSpeed, scriptedRemaining);
+        boolean adjusting = scriptedMode == 3 && "angle_step".equals(getCurrentAction());
+        if (adjusting) step = Math.min(scriptedRemaining, scriptedSpeed * (scriptedTicks >= 3 ? 1.4 : .6));
         if (scriptedMode == 3 && "air_retreat".equals(getCurrentAction())) {
             // Brake over the same 12 ticks while looking at the opponent. Travel stays committed.
             step = Math.min(scriptedRemaining, scriptedSpeed * (.5 + (scriptedTicks - .5) / 12));
@@ -756,7 +1282,9 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
             }
             step = Math.min(step, gap - 1.5);
         }
-        if (("angle_step".equals(getCurrentAction()) || scriptedMode == 2 && getAttackTarget() instanceof EntityPlayer)
+        if ((scriptedMode != 1 && !hasFlightAbility()
+                || "angle_step".equals(getCurrentAction()) || scriptedMode == 3 && (duel.powerOpening() || duel.takingFiringLane())
+                || scriptedMode == 2 && getAttackTarget() instanceof EntityPlayer)
                 && !EscapeRoute.safeStep(this, scriptedDirX * step, 0, scriptedDirZ * step, !air.active())) {
             finishScriptedMove();
             return;
@@ -768,6 +1296,10 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         // EN: Call super.moveEntity directly so dash displacement cannot be swallowed.
         super.moveEntity(scriptedDirX * step, 0.0D, scriptedDirZ * step);
         this.inScriptedMove = false;
+        if (adjusting && getAttackTarget() != null) {
+            faceEntity(getAttackTarget(), 180, 90);
+            rotationYawHead = renderYawOffset = rotationYaw;
+        }
         double moved = Math.sqrt((posX - beforeX) * (posX - beforeX) + (posZ - beforeZ) * (posZ - beforeZ));
         if (moved < step * .4) {
             finishScriptedMove();
@@ -782,7 +1314,10 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
 
     private void finishScriptedMove() {
         int mode = scriptedMode;
-        boolean settling = mode == 3 && scriptedTicks == 0 && "air_retreat".equals(getCurrentAction());
+        // A prepared shot already has its own eleven-tick windup. Do not
+        // idle another six ticks after braking, or a flyer closes the lane.
+        boolean settling = mode == 3 && scriptedTicks == 0 && "air_retreat".equals(getCurrentAction())
+                && !duel.takingFiringLane();
         scriptedTicks = 0;
         scriptedMode = 0;
         scriptedRemaining = 0.0D;
@@ -813,9 +1348,20 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
 
     boolean playedFallSound() { return fallSoundTick == ticksExisted; }
 
+    void protectedLanding(float distance) {
+        // Same big-fall threshold as func_146067_o, including Jump Boost.
+        // A launch has its own contact sound in touchDown, even on short drops.
+        if (playedFallSound() || reaction.launched()) return;
+        net.minecraft.potion.PotionEffect jump = getActivePotionEffect(net.minecraft.potion.Potion.jump);
+        float allowance = jump == null ? 0 : jump.getAmplifier() + 1;
+        if (distance <= 7F + allowance) return;
+        fallSoundTick = ticksExisted;
+        playSound(CombatSounds.LAND, 1F, 1F);
+    }
+
     @Override
     public void moveEntity(double x, double y, double z) {
-        if (beingThrown() || isCasting() && (getCastingSkill() == SkillRegistry.GRAB.id
+        if (beingThrown() || tossing() || kaiokenActive() || isCasting() && (getCastingSkill() == SkillRegistry.GRAB.id
                 || getCastingSkill() == SkillRegistry.BROLY_GRAB.id)) {
             motionX = motionY = motionZ = fallDistance = 0;
             return;
@@ -824,17 +1370,22 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         // 只在 onLivingUpdate 末尾清零 motion 太晚，这一 tick 的位移已经发生。
         // 所以这里直接取消水平位移，避免蓄力/发射/爆气/攻击时平移。
         if (!worldObj.isRemote && scriptedTicks > 0 && !inScriptedMove) {
-            return;
+            if (hasFlightAbility()) return;
+            // The scripted step supplies X/Z only. Knockback and gravity still own Y.
+            x = z = 0;
         }
         // A cast owns vertical movement even when the navigation AI is suspended.
         if (!worldObj.isRemote && !inScriptedMove) {
-            if (chargingSpiritBomb()) {
+            if (chargingSpiritBomb() && hasFlightAbility()) {
                 y = motionY = skills.spiritLift();
                 fallDistance = 0;
             } else if (ki.charging() || isChargingKi() || skills.isWaveActive()) {
-                x = z = motionX = motionY = motionZ = 0;
-                y = onGround ? -.001D : 0;
-            } else if (spiritRecovery > 0 && !reaction.occupied() && !onGround) {
+                x = z = motionX = motionZ = 0;
+                if (hasFlightAbility()) {
+                    motionY = 0;
+                    y = onGround ? -.001D : 0;
+                }
+            } else if (spiritRecovery > 0 && !reaction.occupied() && !onGround && hasFlightAbility()) {
                 y = motionY = spiritRecovery > 1 ? 0 : Math.max(-.24D, y);
                 fallDistance = 0;
             }
@@ -842,7 +1393,7 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         // A hovering mob may receive no movement packet for many ticks. Vanilla's local
         // gravity would make it fall between packets. Airborne displacement (including
         // knockback) already arrives through the tracker's position interpolation.
-        if (worldObj.isRemote && stateBit(STATE_FLYING)) {
+        if (worldObj.isRemote && flyingPose()) {
             x = y = z = motionX = motionY = motionZ = fallDistance = 0;
         } else if (!worldObj.isRemote && air.holdHeight() && !inScriptedMove) {
             y = motionY = 0;
@@ -862,47 +1413,29 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         if (!worldObj.isRemote && y < 0) reaction.touchDown(-y);
     }
 
-    private int heardCast = -1;
-
     @Override
     public void onLivingUpdate() {
+        if (!worldObj.isRemote && companion.bound()) {
+            companion.party.tick();
+            if (ticksExisted % 10 == 1 && PartyAccess.reconcile(this)) return;
+        }
+        forms.tick();
         if (worldObj.isRemote) {
-            int cast = getCastingSkill();
-            if (cast != heardCast) {
-                heardCast = cast;
-                if (isChargingKi()) com.dragonblockentities.client.KiChargeSound.start(this, chargingKiSkill());
-            }
-            // Dash and flight are sent every tick. Vanilla's three-tick interpolation
-            // otherwise finishes the approach on screen after the hit has landed.
-            boolean firstImpact = hurtTime > 0 && hurtTime >= maxHurtTime - 1 && isActionLocked()
-                    && (getCurrentAction().startsWith("hit_") || "stagger".equals(getCurrentAction())
-                        || "guard_hit".equals(getCurrentAction()));
-            // A counter or rear pursuit crosses the opponent in one tick. The move
-            // and action packets can arrive in either order. Never lerp through the opponent.
-            if (newPosRotationIncrements > 0 && isActionLocked() && getDistanceSq(newPosX, newPosY, newPosZ) > 1
-                    && ("guard_hit".equals(getCurrentAction()) || "rush_jabs".equals(getCurrentAction())
-                        || "lead_jab".equals(getCurrentAction()) || "flank_punch".equals(getCurrentAction()))) {
-                setPositionAndRotation(newPosX, newPosY, newPosZ, (float)newRotationYaw, (float)newRotationPitch);
-                lastTickPosX = prevPosX = posX;
-                lastTickPosY = prevPosY = posY;
-                lastTickPosZ = prevPosZ = posZ;
-                prevRenderYawOffset = renderYawOffset = prevRotationYawHead = rotationYawHead = rotationYaw;
-                newPosRotationIncrements = 0;
-                motionX = motionY = motionZ = 0;
-            }
-            if (newPosRotationIncrements > 1 && (firstImpact || beingThrown() || performingPair() || stateBit(STATE_FLYING)
-                    || (isActionLocked() && ("dash_front".equals(getCurrentAction())
-                        || "drive_punch".equals(getCurrentAction()) || "body_hook".equals(getCurrentAction())
-                        || "burst_hook".equals(getCurrentAction()) || "flight_punch".equals(getCurrentAction()))))) {
-                newPosRotationIncrements = 1;
-            }
-            if (firstImpact) motionX = motionZ = 0;
-            if (stateBit(STATE_FLYING) && newPosRotationIncrements == 0) {
-                // Recover any height lost before the first flight flag arrived.
-                double altitude = serverPosY / 32.0;
-                if (Math.abs(posY - altitude) > .125) setPosition(posX, altitude, posZ);
-            }
+            if (clientMotion == null) clientMotion = new ClientMotion();
+            newPosRotationIncrements = clientMotion.beforeTravel(this, newPosRotationIncrements,
+                    newPosX, newPosY, newPosZ, (float)newRotationYaw, (float)newRotationPitch, serverPosY / 32.0);
         } else {
+            // Titan slams also write velocity *after* attackEntityFrom returns.
+            // Resist that extra launch for this hit, without overriding other duels.
+            if (ticksExisted - titanImpact <= 1 && TitanBattle.match(this, getAttackTarget())
+                    && TitanBattle.qualifies(this)) {
+                double lateral = Math.hypot(motionX, motionZ);
+                if (lateral > .18) {
+                    motionX *= .18 / lateral;
+                    motionZ *= .18 / lateral;
+                }
+                if (motionY > .1) motionY = .1;
+            }
             air.observe(getAttackTarget());
         }
         if (!worldObj.isRemote && shouldLockMovement()) {
@@ -911,6 +1444,10 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
             this.getNavigator().clearPathEntity();
         }
         super.onLivingUpdate();
+        if (!worldObj.isRemote) {
+            EntityLivingBase enemy = getAttackTarget();
+            setVisualBit(EntitySync.ALERT, enemy != null && enemy.isEntityAlive());
+        }
         // CN: 根因6 —— EntityDBC.onLivingUpdate() 每 tick 都会
         //     movementSpeed.setBaseValue(this.moveSpeed)，把 profile 的值覆盖成 DBC 内部字段
         //     （实测属性一直是 0.699 而不是 profile 的 3.0）。
@@ -923,39 +1460,173 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
             this.motionX = 0.0D;
             this.motionZ = 0.0D;
         }
-        // 客户端不再产生任何粒子（原来这里是光环粒子风暴 clientAura()）；
-        // 光环的颜色/闪电标记仍然保留在 profile 里，留给之后的 DBC 风格光环渲染用。
         if (worldObj.isRemote) {
-            // Follow the actual path rather than the target's head pitch. A short
-            // low-pass filter damps packet jitter without steering the server.
-            double flat = Math.hypot(posX - prevPosX, posZ - prevPosZ);
-            boolean dash = flyingPose() && isActionLocked()
-                    && ("dash_front".equals(getCurrentAction()) || "flight_punch".equals(getCurrentAction())
-                        || "flank_dash".equals(getCurrentAction()));
-            // Carry the chamber into the brief pause before the next attack.
-            // Animation only. Any real action, retreat or interruption takes priority.
-            if (preparingFlyingPunch() || dash && "dash_front".equals(getCurrentAction())) {
-                clientPunchHold = 12;
-            } else if (isActionLocked() || flat > .32 || Math.abs(posY-prevPosY) > .7) {
-                clientPunchHold = 0;
-            } else if (clientPunchHold > 0) {
-                clientPunchHold--;
-            }
-            boolean glide = chaseFlight() || dash || preparingFlyingPunch() && rushGlow > 0;
-            prevRushGlow = rushGlow;
-            // A flying attack has a stationary windup and recovery. Light up
-            // only during actual travel, never on a blink or at a wall.
-            if (glide && flat > .22 && flat < 2.8) rushGlow = Math.min(1, rushGlow + .62F);
-            else rushGlow = Math.max(0, rushGlow - (isActionLocked() && !dash ? .85F : .44F));
-            double slope = glide && flat > .08 ? Math.atan2(posY - prevPosY, flat) : 0;
-            flightSlope += .45F * (MathHelper.clamp_double(slope, -.47, .56) - flightSlope);
+            clientMotion.afterTravel(this);
             return;
         }
         if (getHealth() <= 0.0F || isDead) {
             return;
         }
+        tickCombat();
+    }
+
+    private int kickReadyAt;
+    private int closeOpponent = -1;
+
+    // One roll per approach, not per tick. Keep the timer on the fighter across
+    // target switches and CNPC task restarts. Leave a dead band at the boundary.
+    boolean tryBackKick(EntityPlayer player) {
+        if (closeOpponent == player.getEntityId() || getDistanceSqToEntity(player) > 25
+                || air.active() && getDistanceToEntity(player) > MELEE_ENTER_DISTANCE) return false;
+        closeOpponent = player.getEntityId();
+        if (ticksExisted < kickReadyAt || !getProfile().canTeleport || isSkillSuppressed()
+                || isActionLocked() || meleeCooldown > 0 || strikeCommitted()
+                || grab.held() || scriptedTicks > 0 || skills.isBusy() || skills.isWaveActive()
+                || reaction.occupied() || reaction.holdingGround() || footwork.active() || mind.holdsBack()
+                || duel.lights.active() || duel.launch.pursuing() || !duel.open(player)
+                || !CombatRules.canHit(this,player) || !canEntityBeSeen(player)
+                || !air.aligned(player) || getRNG().nextInt(20) != 0) return false;
+        return startBackKick(player);
+    }
+
+    boolean followThrow(EntityPlayer player, double offset) {
+        if (meleeCooldown > 0 || isActionLocked() || strikeCommitted() || isSkillSuppressed()
+                || reaction.holdingGround() || skills.isBusy() || skills.isWaveActive()
+                || !skills.ready(SkillRegistry.TELEPORT) || !ki.canPay(SkillRegistry.TELEPORT)
+                || !duel.ownsExchange(player) || !duel.lights.rear()) return false;
+        if (!blinkForKick(player, offset)) return false;
+        skills.payForPursuit();
+        if (ticksExisted < kickReadyAt) return attackEntityAsMob(player);
+        kickReadyAt = ticksExisted + 200;
+        armBackKick(player, false);
+        return true;
+    }
+
+    private boolean startBackKick(EntityPlayer player) {
+        if (!beginReadKick(player)) return false;
+        armBackKick(player, false);
+        return true;
+    }
+
+    private boolean breakKick;
+
+    // The old action and its deadlines survive a failed search for a safe landing.
+    boolean breakStringWithKick(EntityPlayer player) {
+        if (!counterEnergy.ready()
+                || !duel.open(player) && !duel.ownsExchange(player)
+                || !blinkForKick(player)) return false;
+        syncHostPosition();
+        cancelAction();
+        duel.struck(player, true);
+        counterEnergy.spend();
+        armBackKick(player, true);
+        return true;
+    }
+
+    private void armBackKick(EntityPlayer player, boolean reversal) {
+        startAction("vanish_kick", 12);
+        breakKick = reversal;
+        punchTarget = player;
+        punchOriginX = posX;
+        punchOriginY = posY;
+        punchOriginZ = posZ;
+        steppedIn = false;
+        commitStrike(player);
+        duel.started(player, null);
+        punchWindup = reversal ? 5 : 4;
+        // Leave three ticks after heavy hitstun before anyone starts another attack.
+        if (reversal) duel.reserveCounter(player, punchWindup + 14 + 3);
+        pairDelay = 0;
+        meleeCooldown = actionTicks;
+        meleeComboIndex = 0;
+    }
+
+    boolean beginReadKick(EntityPlayer player) {
+        if (ticksExisted < kickReadyAt || !blinkForKick(player)) return false;
+        kickReadyAt = ticksExisted + 200;
+        return true;
+    }
+
+    private boolean blinkForKick(EntityPlayer player) {
+        return blinkForKick(player, 1.04);
+    }
+
+    private boolean blinkForKick(EntityPlayer player, double distance) {
+        if (!moveBehind(player, true, Math.max(distance, (width + player.width) * .5 + .04))) return false;
+        playSound("jinryuudragonbc:DBC3.teleport", 1, 1);
+        markRearStrikeBlink();
+        return true;
+    }
+
+    boolean behindPlayer(EntityPlayer player) {
+        double angle = Math.toRadians(player.rotationYaw);
+        return (posX-player.posX)*Math.sin(angle) - (posZ-player.posZ)*Math.cos(angle) > .45;
+    }
+
+    private void tickCombat() {
+        double combatX = posX, combatY = posY, combatZ = posZ;
+        if (exclusiveActionOwnsTick()) return;
+        tickCombatTimers();
+        tickReactions();
+        tickBrain();
+
+        // The brain can retarget. Use its choice both for approach and for the
+        // flight sample, and recheck it after casting before sending the packet.
+        EntityLivingBase target = getAttackTarget();
+        tickMeleeAndFlight(target);
+        boolean advanceCast = skills.advanceCastClock();
+        tickActionClock(advanceCast);
+        setStateBit(STATE_FLYING, isFlightActive());
+        unstickFromBlocks();
+        updateLanding();
+        skills.tick(advanceCast);
+        if (target instanceof net.minecraft.entity.player.EntityPlayerMP && target == getAttackTarget()
+                && air.active() && pursuit.sendFlightSample(target, getDistanceSq(combatX, combatY, combatZ) > .0025)) {
+            MeleePause.flight(this, (net.minecraft.entity.player.EntityPlayerMP)target);
+        }
+    }
+
+    // A contest or grab pauses the ordinary clocks. Hakai and time skip
+    // still advance their own actions before consuming the tick.
+    private boolean exclusiveActionOwnsTick() {
+        if (holdingForHakai()) {
+            stopForImpact();
+            motionY = fallDistance = 0;
+            tickActionClock();
+            return true;
+        }
+        if (Hakai.isMarked(this)) {
+            stopForImpact();
+            motionY = fallDistance = 0;
+            brain.tick();
+            tickActionClock();
+            return true;
+        }
+        if (combatHost == null) {
+            counterEnergy.tick();
+            powers.tick(this);
+        }
+        if (getAttackTarget() != null && getDistanceSqToEntity(getAttackTarget()) > 49) closeOpponent = -1;
+        updateSpiritFollow();
+        if (timeSkip != null) {
+            timeSkip.tick();
+            if (timeSkip != null) {
+                tickActionClock();
+                return true;
+            }
+        }
+        if (hammer != null || isActionLocked() && DbeHammer.THROW.equals(getCurrentAction())) DbeHammer.tick(this);
+        if (contest != null) {
+            stopForImpact();
+            motionY = 0;
+            fallDistance = 0;
+            return true;
+        }
         drive.tickThrown();
-        if (grab.held()) return;
+        return grab.held();
+    }
+
+    private void tickCombatTimers() {
         if (noSkillTicks > 0) {
             noSkillTicks--;
         }
@@ -967,73 +1638,73 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         if (meleeCooldown > 0) meleeCooldown--;
         if (suppressLandingTicks > 0) suppressLandingTicks--;
         if (flightCooldown > 0) flightCooldown--;
+    }
+
+    private void tickReactions() {
         mind.tick(getAttackTarget());
         duel.tick(getAttackTarget());
         ki.tick();
         reaction.tick();
-        setVisualBit(VISUAL_BEAM, reaction.underBeam());
-        if (!aiFrozenForTest && companion.bound()) brain.checkRescue();
+        setVisualBit(EntitySync.BEAM, reaction.underBeam());
+        if (companion.bound()) brain.checkRescue();
         kickLaunch.tick();
         footwork.tick();
         if (punchTarget != null) tickPunch();
+        evasion.tick();
         reaction.tryRiposte();
         if (scriptedTicks > 0) {
             tickScriptedMove();
         }
-        // CN: 测试冻结 —— 不跑行为树（否则会追击/出拳打断强制施法），
-        //     但保留目标，施法系统照常工作。
-        // EN: Test freeze — skip the behaviour tree (it would chase/melee and cancel a forced
-        //     cast) while keeping the target so casting still works.
-        if (aiFrozenForTest) {
-            this.motionX = 0.0D;
-            this.motionZ = 0.0D;
-            getNavigator().clearPathEntity();
-        } else {
-            // 行为树根 Selector：每 tick 只选一个状态。
-            duel.regroup();
-            brain.tick();
-            brain.tickMovement();
-        }
+    }
 
-        EntityLivingBase target = getAttackTarget();
-        boolean ready = !aiFrozenForTest && !reaction.holdingGround() && !reaction.occupied() && scriptedTicks == 0 && !skills.isBusy()
+    private void tickBrain() {
+        duel.regroup();
+        brain.tick();
+        if (combatHost != null) landCombatHost();
+        brain.tickMovement();
+    }
+
+    private void tickMeleeAndFlight(EntityLivingBase target) {
+        boolean ready = !reaction.holdingGround() && !reaction.occupied() && scriptedTicks == 0 && !skills.isBusy()
             && !skills.isWaveActive();
         boolean free = ready && !isActionLocked();
         boolean rescuing = brain.state() == NpcBrain.State.RESCUE;
-        meleeStance = (brain.state() == NpcBrain.State.MELEE || rescuing) && target != null && !aiFrozenForTest;
-        boolean autoPair = !rescuing && !isSkillSuppressed() && target instanceof EntityPlayer;
+        meleeStance = (brain.state() == NpcBrain.State.MELEE || rescuing) && target != null;
+        boolean ordinary = getProfile().role.ordinary();
+        boolean autoPair = !ordinary && !rescuing && !isSkillSuppressed() && target instanceof EntityPlayer;
         if (ready && meleeStance && meleeCooldown <= 0 && autoPair && (free || performingPair() && actionTicks == 1)
-                && duel.canLinkPair((EntityPlayer)target)) {
+                && !evasion.finishPair() && duel.canLinkPair((EntityPlayer)target)) {
             startPunch(target, true);
         } else if (free && meleeStance && meleeCooldown <= 0) {
-            if (rescuing || companion.rescue.followUp(target) != null || !skills.tryMelee(target))
+            if (rescuing || TitanBattle.match(this, target) || companion.rescue.followUp(target) != null || !skills.tryMelee(target))
                 startPunch(target, autoPair);
-        } else if (target == null || getDistanceToEntity(target) > 5) {
+        } else if (target == null || TitanBattle.reach(this, target) > 5) {
             meleeComboIndex = 0;
         }
         EntityLivingBase destination = brain.state() == NpcBrain.State.FOLLOW_AIR ? companion.owner() : target;
         double fromX = posX, fromZ = posZ;
         tickFlight(destination);
+        // A boosted player can cover the whole reach between two AI decisions.
+        // Start the normal tell now, while both bodies are actually in range.
+        if (!ordinary && free && !rescuing && pursuit.movedThisTick() && !isActionLocked() && !strikeCommitted()
+                && target instanceof EntityPlayer && getDistanceToEntity(target) <= MELEE_ENTER_DISTANCE
+                && meleeCooldown <= 0 && air.aligned(target)
+                // Flight can cross the entire approach band in one move. Give the
+                // same once-per-approach roll priority over an immediate jab.
+                && !(air.active() && target instanceof EntityPlayer && tryBackKick((EntityPlayer)target))
+                && !skills.tryMelee(target))
+            startPunch(target, autoPair);
         updateChasePose(destination, fromX, fromZ);
-        if (free && !rescuing && !isActionLocked() && ticksExisted % 20 == 0 && onGround && evasionCooldown == 0
+        if (!ordinary && free && !rescuing && !isActionLocked() && ticksExisted % 20 == 0 && onGround && evasionCooldown == 0
                 && getHealth() < getMaxHealth() * .30F && target != null && getDistanceToEntity(target) <= 5
                 && (!(target instanceof EntityPlayer) || duel.threatened())) {
             evasionDashes = 2;
             evasionCooldown = 140;
             startEvasionDash();
         }
-        if (burstTicks > 0) dataWatcher.updateObject(DW_BURST, --burstTicks);
-        if (actionTicks > 0) {
-            actionTicks--;
-            dataWatcher.updateObject(DW_ACTION, Integer.valueOf(actionTicks));
-            if (actionTicks == 0) {
-                setStateBit(STATE_ACTION, false);
-                meleeActionLock = false;
-                pendingAction = null;
-            }
-        }
-        setStateBit(STATE_FLYING, isFlightActive());
-        unstickFromBlocks();
+    }
+
+    private void updateLanding() {
         // CN: 只有真正离地数 tick 后才算落地，避免冲刺/台阶的单 tick 抖动。
         // EN: Only count as landing after several real airborne ticks.
         if (!onGround) {
@@ -1057,7 +1728,22 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
             maxAirFall = 0.0F;
         }
         wasOnGround = onGround;
-        skills.tick();
+    }
+
+    private void tickActionClock() { tickActionClock(true); }
+
+    private void tickActionClock(boolean advanceAction) {
+        if (burstTicks > 0) EntitySync.writeBurst(dataWatcher, --burstTicks);
+        if (advanceAction && actionTicks > 0) {
+            actionTicks--;
+            dataWatcher.updateObject(DW_ACTION, Integer.valueOf(actionTicks));
+            if (actionTicks == 0) {
+                clearKiRelease();
+                setStateBit(STATE_ACTION, false);
+                meleeActionLock = false;
+                pendingAction = null;
+            }
+        }
     }
 
     void moveInFlight(double x, double y, double z) {
@@ -1065,10 +1751,17 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         // can still finish at its current reach, without walking up the beam.
         if (reaction.underBeam()) return;
         super.moveEntity(x, y, z);
+        // Hit listeners use the actual NPC as the damage source this tick.
+        // Publish the collision-resolved step before contact, not a tick behind.
+        syncHostPosition();
         velocityChanged = true;
     }
 
     private void tickFlight(EntityLivingBase target) {
+        if (!hasFlightAbility()) {
+            airHoverTicks = spiritRecovery = 0;
+            return;
+        }
         if (chargingSpiritBomb()) {
             spiritRecovery = 0;
             if (air.active()) air.tick(target);
@@ -1085,8 +1778,8 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
                 fallDistance = 0;
             }
         }
-        if (duel.lights.returning() && target instanceof EntityPlayer && brain.state() == NpcBrain.State.PURSUIT
-                && !isActionLocked() && !reaction.occupied() && !aiFrozenForTest && scriptedTicks == 0) {
+        if (duel.lights.closing() && target instanceof EntityPlayer && brain.state() == NpcBrain.State.PURSUIT
+                && !isActionLocked() && !reaction.occupied() && scriptedTicks == 0) {
             airHoverTicks = 2;
             duel.lights.fly((EntityPlayer)target);
             return;
@@ -1096,7 +1789,12 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
             air.tick(target);
             return;
         }
-        if (aiFrozenForTest || target == null || scriptedTicks > 0 || reaction.holdingGround() || reaction.occupied()) {
+        if (target == null && !onGround && scriptedTicks == 0 && !isCasting()
+            && !reaction.holdingGround() && !reaction.occupied() && TitanBattle.avoidHotLanding(this)) {
+            airHoverTicks = 2;
+            return;
+        }
+        if (target == null || scriptedTicks > 0 || reaction.holdingGround() || reaction.occupied()) {
             airHoverTicks = 0;
             return;
         }
@@ -1105,10 +1803,17 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
             fallDistance = 0;
             return;
         }
+        if (TitanBattle.match(this, target) && (brain.state() == NpcBrain.State.FLY || meleeStance)
+                && !ki.charging() && canEntityBeSeen(target)) {
+            airHoverTicks = 2;
+            TitanBattle.follow(this, target);
+            return;
+        }
         boolean following = brain.state() == NpcBrain.State.FOLLOW_AIR;
+        boolean supporting = squad.airSupport();
         boolean closing = brain.state() == NpcBrain.State.RESCUE
             && getDistanceToEntity(target) > MELEE_STOP_DISTANCE && canEntityBeSeen(target);
-        if (!following && !closing && brain.state() != NpcBrain.State.FLY) {
+        if (!supporting && !following && !closing && brain.state() != NpcBrain.State.FLY) {
             if (airHoverTicks > 0 && !onGround && !target.onGround && meleeStance) {
                 motionY = 0;
                 fallDistance = 0;
@@ -1123,14 +1828,20 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         }
         airHoverTicks--;
         fallDistance = 0;
-        double dx = target.posX - posX, dz = target.posZ - posZ;
+        double dx = (following ? companion.party.x(target) : target.posX) - posX;
+        double dz = (following ? companion.party.z(target) : target.posZ) - posZ;
+        if(supporting) { dx=squad.x()-posX; dz=squad.z()-posZ; }
         double flat = Math.hypot(dx, dz);
         // An assisted launch is short. Match its horizontal recoil before the
         // target lands, then use the usual reach, facing and sight tests.
         boolean pursuing = !following && !strikeCommitted() && companion.rescue.followUp(target) != null;
         double speed = pursuing ? Math.min(.60, Math.max(0, (flat - 1.2) * .6))
-                : Math.min(.78, Math.max(0, (flat - (following ? 2.6 : 1.55)) * .14));
+                : Math.min(.78, Math.max(0, (flat - (following ? .35 : 1.55)) * .14));
         double lift = MathHelper.clamp_double((target.posY - posY + (!following && !closing && target.onGround ? 1 : 0)) * .32, -.48, .54);
+        if(supporting) {
+            speed=Math.min(.78,flat*.22);
+            lift=MathHelper.clamp_double((squad.y()-posY)*.32,-.48,.54);
+        }
         motionX = motionZ = 0;
         motionY = 0;
         double ratio = speed / Math.max(flat, .001);
@@ -1173,12 +1884,14 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
 
     @Override
     public float getAIMoveSpeed() {
-        if (brain == null || aiFrozenForTest || reaction.occupied() || shouldLockMovement()) return 0;
+        if (brain == null || reaction.occupied() || shouldLockMovement()) return 0;
         if (brain.state() == NpcBrain.State.DISENGAGE) return .25F;
         if (brain.state() == NpcBrain.State.FOLLOW) return .33F;
         if (brain.state() != NpcBrain.State.CHASE && brain.state() != NpcBrain.State.MELEE
                 && brain.state() != NpcBrain.State.RESCUE) return 0;
-        return (float) Math.min(.38, getProfile().movementSpeed);
+        boolean chase = brain.state() == NpcBrain.State.CHASE && getAttackTarget() instanceof EntityPlayer
+                && mind.wantsPressure();
+        return (float) Math.min(chase ? .56 : .38, getProfile().movementSpeed);
     }
 
     public NpcBrain brain() {
@@ -1189,31 +1902,49 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         return scriptedMode;
     }
 
+    // SelectedFighter binds after construction. Re-evaluate on an actual form change,
+    // not from the temporary Goku profile or the current animation lock.
+    public boolean hasFlightAbility() {
+        return !getProfile().role.ordinary() && FlightRules.canFly(forms == null ? getProfile().registryName : forms.key());
+    }
+
     public boolean canUseFlight() {
-        // CN: 原来恒返回 true，没有任何门槛。飞行本身不是错，坏的是"进了 FLY 却动不了"。
-        //     这里给出真实条件：动作锁住（正在播一次性动作）时不能起飞，
-        //     否则会在半空播着动作悬停（根因2 的另一半）。
-        // EN: Used to always return true. Flight itself is fine; entering FLY while frozen is not.
-        return !isActionLocked() || isCasting();
+        return hasFlightAbility() && (!isActionLocked() || isCasting());
     }
 
     /** CN: 飞行是否已经冷却好（空中目标/头顶目标会绕过这个检查）。 */
     public boolean flightReady() {
-        return airHoverTicks > 0 || flightCooldown <= 0;
+        return hasFlightAbility() && (airHoverTicks > 0 || flightCooldown <= 0);
     }
 
-    public boolean flyingPose() { return stateBit(STATE_FLYING); }
-    public boolean chaseFlight() { return stateBit(STATE_CHASE_FLIGHT) && !isActionLocked(); }
-    public boolean holdingPunchPose() {
-        return clientPunchHold > 0 && !preparingFlyingPunch() && !isActionLocked() && !chaseFlight();
+    public boolean flyingPose() {
+        // A movement update can reach the client one or two ticks before
+        // the matching metadata. Keep the glide through that gap only.
+        // Never extend a true landing, a strike or an interrupted flight.
+        return (stateBit(STATE_FLYING) || worldObj.isRemote && clientMotion != null && clientMotion.grace() >= 3
+                && !onGround && hurtTime == 0 && !isActionLocked() && !isRiding() && !isDead) && hasFlightAbility();
     }
-    public float flightSlope() { return flightSlope; }
-    public float rushGlow(float partial) { return prevRushGlow + (rushGlow - prevRushGlow) * partial; }
+    boolean cruisingRecovery() {
+        return stateBit(EntitySync.CHASE_FLIGHT) && isActionLocked() && "recover".equals(getCurrentAction());
+    }
+    boolean flightPoseAllowed() {
+        return playback != null && playback.approaching() || !isActionLocked() || cruisingRecovery();
+    }
+    public boolean chaseFlight() { return stateBit(EntitySync.CHASE_FLIGHT) && flightPoseAllowed() && hasFlightAbility(); }
+    public boolean holdingPunchPose() {
+        return clientMotion != null && clientMotion.holdPunch() && !preparingFlyingPunch() && !isActionLocked() && !chaseFlight();
+    }
+    public float flightSlope() { return clientMotion == null ? 0 : clientMotion.slope(); }
+    public float flightSlope(float partial) { return clientMotion == null ? 0 : clientMotion.slope(partial); }
+    public boolean steadyGlide() { return flightPoseAllowed() && (stateBit(EntitySync.CHASE_FLIGHT) || clientMotion != null && clientMotion.grace() > 0) && hasFlightAbility(); }
+    public boolean steeringFlight() { return clientMotion != null && clientMotion.steering() && flyingPose() && flightPoseAllowed(); }
+    public float flightYaw(float partial) { return clientMotion == null ? 0 : clientMotion.yaw(partial); }
+    public float rushGlow(float partial) { return clientMotion == null ? 0 : clientMotion.glow(partial); }
 
     // The client cannot reliably tell an attack target from a companion's
     // owner. Send just the pose change, without reserving an attack or a hit.
     public boolean preparingFlyingPunch() {
-        return flyingPose() && !isActionLocked() && visualBit(VISUAL_WINDUP);
+        return flyingPose() && !isActionLocked() && visualBit(EntitySync.WINDUP);
     }
 
     private int nextRushSound;
@@ -1226,31 +1957,31 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
 
     private void updateChasePose(EntityLivingBase dest, double fromX, double fromZ) {
         boolean fast = false, windup = false;
-        if (dest != null && isFlightActive() && !isActionLocked() && !strikeCommitted()) {
+        boolean coasting = pursuit.movedThisTick() && "recover".equals(getCurrentAction());
+        if (dest != null && isFlightActive() && (!isActionLocked() || coasting) && !strikeCommitted()) {
             double dx = dest.posX - fromX, dz = dest.posZ - fromZ;
             double flat = Math.hypot(dx, dz);
             double advance = ((posX - fromX)*dx + (posZ - fromZ)*dz) / Math.max(.01, flat);
-            boolean cruising = stateBit(STATE_CHASE_FLIGHT);
-            fast = flat >= (duel.lights.returning() ? 3.5 : cruising ? 6.5 : 9)
-                && advance >= (cruising ? .32 : .48);
-            // Allow several frames to load the fist even on the fastest return.
-            // A sideways pass, hover, retreat or friendly follow must not wind up.
-            if (dest == getAttackTarget() && brain.state() != NpcBrain.State.FOLLOW_AIR
-                    && advance > .12 && !isCollidedHorizontally && Math.abs(dest.posY-posY) < 1.9) {
-                double range = MELEE_ENTER_DISTANCE + Math.min(5.6, advance * 4.5);
-                if (visualBit(VISUAL_WINDUP)) range = Math.max(range, 5.5) + .6;
-                windup = getDistanceSqToEntity(dest) <= range * range && canEntityBeSeen(dest);
-            }
+            boolean cruising = stateBit(EntitySync.CHASE_FLIGHT);
+            // Keep the racing pose through the last few blocks of a pursuit.
+            boolean pursuing = dest == getAttackTarget() && (cruising || coasting || pursuit.chasingRunner(dest));
+            fast = flat >= (pursuing ? 2.85 : duel.lights.closing() ? 3.5 : cruising ? 6.5 : 9)
+                && advance >= (pursuing ? .19 : cruising ? .32 : .48);
+            // Ordinary pursuit stays in flight until the body is actually within reach.
+            windup = !isActionLocked() && dest == getAttackTarget() && brain.state() == NpcBrain.State.MELEE
+                && advance > .1 && !isCollidedHorizontally && meleeCooldown <= 1
+                && Math.abs(dest.posY-posY) <= .78 && getDistanceToEntity(dest) <= MELEE_ENTER_DISTANCE
+                && canEntityBeSeen(dest);
         }
-        if (fast && !stateBit(STATE_CHASE_FLIGHT) && dest == getAttackTarget()) soundRush(true);
-        setStateBit(STATE_CHASE_FLIGHT, fast);
-        setVisualBit(VISUAL_WINDUP, windup);
+        if (fast && !stateBit(EntitySync.CHASE_FLIGHT) && dest == getAttackTarget()) soundRush(true);
+        setStateBit(EntitySync.CHASE_FLIGHT, fast);
+        setVisualBit(EntitySync.WINDUP, windup);
     }
 
     protected boolean isFlightActive() {
         // CN: 只有真正处于悬停/飞行状态才播 fly_idle/fly_fast，普通下落/击退不算。
         // EN: Only actual hover/flight uses fly animations; falling/knockback must not.
-        return !onGround && (chargingSpiritBomb() || spiritRecovery > 0 || airHoverTicks > 0 || air.active()
+        return !onGround && hasFlightAbility() && (chargingSpiritBomb() || spiritRecovery > 0 || airHoverTicks > 0 || air.active()
                 || isCasting() && getCastingSkill() == SkillRegistry.BROLY_GRAB.id);
     }
 
@@ -1260,43 +1991,124 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
     }
 
     private boolean startPunch(net.minecraft.entity.Entity target, boolean autoPair) {
+        return startPunch(target, autoPair, false);
+    }
+
+    private boolean runnerStrike;
+
+    boolean readyToIntercept(EntityPlayer p) {
+        return meleeCooldown <= 0 && punchTarget == null && duel.open(p) && !footwork.active();
+    }
+
+    boolean strikeRunner(EntityPlayer p) {
+        return startPunch(p, false, false, true);
+    }
+
+    // The flank dash is the wind-up. Consume this punch once, at the actual
+    // collision-resolved endpoint, through the normal block and damage path.
+    void finishReadDash(EntityPlayer player) {
+        if (!pursuit.behind(player) || !startPunch(player, false, false, true)) return;
+        punchWindup = 0;
+        syncHostPosition();
+        resolvePunch();
+    }
+
+    private boolean startPunch(net.minecraft.entity.Entity target, boolean autoPair, boolean blink) {
+        return startPunch(target, autoPair, blink, false);
+    }
+
+    private boolean startPunch(net.minecraft.entity.Entity target, boolean autoPair, boolean blink, boolean intercept) {
+        return startPunch(target, autoPair, blink, intercept, false);
+    }
+
+    // Start the normal tell from a short approach. Only the windup may close
+    // this gap; resolvePunch still requires actual reach, aim and line of sight.
+    boolean tryStepJab(EntityLivingBase target, double distance) {
+        if (air.active() && distance > MELEE_ENTER_DISTANCE) return false;
+        if (!(target instanceof EntityPlayer) || distance <= MELEE_ENTER_DISTANCE || distance > MovingTarget.JAB_START
+                || meleeCooldown > 0 || punchTarget != null || isActionLocked() || isSkillSuppressed()
+                || footwork.active() || footwork.recoiling(target) || duel.launch.pursuing() || duel.lights.active()
+                || companion.rescue.active() || evasion.active() || !pursuit.canLunge(target)
+                || Math.abs(target.posY - posY) > (air.active() ? 1 : .55)
+                || !air.active() && !onGround || pursuit.chasingRunner(target)) return false;
+        SelectedRoster.Look look = SelectedRoster.get(currentModelKey());
+        if (look != null && look.giant()) return false;
+        double yaw = Math.toRadians(rotationYaw);
+        double dx = target.posX - posX, dz = target.posZ - posZ;
+        if (dz * Math.cos(yaw) - dx * Math.sin(yaw) < .58 * Math.hypot(dx,dz)) return false;
+        return startPunch(target, false, false, false, true);
+    }
+
+    private boolean startPunch(net.minecraft.entity.Entity target, boolean autoPair, boolean blink, boolean intercept, boolean approach) {
         if (!(target instanceof EntityLivingBase) || !CombatRules.canHit(this, (EntityLivingBase) target)
                 || worldObj.isRemote || grab.held() || !canEntityBeSeen(target) || skills.isBusy() || skills.isWaveActive()
                 || scriptedTicks > 0 || reaction.holdingGround() || meleeCooldown > 0
                 || isActionLocked() && !(autoPair && performingPair() && actionTicks == 1)
-                || getDistanceToEntity(target) > MELEE_ENTER_DISTANCE) return false;
+                || TitanBattle.reach(this, target) > (approach ? MovingTarget.JAB_START : MELEE_ENTER_DISTANCE)) return false;
         if (!air.aligned((EntityLivingBase)target)) return false;
         if (target instanceof EntityPlayer && !duel.open((EntityPlayer) target)
                 && !duel.canWindUpHammer((EntityPlayer)target)
                 && !(autoPair && duel.canLinkPair((EntityPlayer)target))) return false;
+        if (getProfile().role.ordinary()) {
+            if (blink || intercept || approach || !onGround || !OrdinaryCombat.inReach(this, (EntityLivingBase)target))
+                return false;
+            String punch = getProfile().role == CombatRole.HERCULE && meleeComboIndex == 1 ? "cross_punch" : "lead_jab";
+            if (!startAction(punch, 10)) return false;
+            punchTarget = (EntityLivingBase)target;
+            steppedIn = runnerStrike = false;
+            commitStrike(punchTarget, false, false);
+            if (target instanceof EntityPlayer) duel.started(punchTarget, null);
+            punchWindup = Math.min(4, actionTicks - 1);
+            meleeCooldown = OrdinaryCombat.interval(this);
+            meleeComboIndex = 1 - meleeComboIndex;
+            return true;
+        }
         boolean rescue = companion.rescue.active();
         boolean hammer = duel.launch.hammering();
-        boolean rear = duel.lights.rear();
+        boolean titan = TitanBattle.match(this, target);
+        boolean rear = intercept || duel.lights.rear();
         boolean basic = target instanceof EntityPlayer && !rescue && !duel.launch.kicking() && !hammer && !rear;
-        boolean tenth = basic && duel.tenthLight((EntityPlayer)target);
+        if (!blink && basic && duel.followingDrop((EntityPlayer)target)) return false;
+        boolean finishing = !blink && basic && duel.finishingLight((EntityPlayer)target);
         boolean second = basic && duel.secondJab((EntityPlayer) target);
-        String pair = basic && autoPair ? duel.pairAction((EntityPlayer)target)
+        String pair = tapOpening ? "pair_straights" : basic && autoPair ? duel.pairAction((EntityPlayer)target)
                 : companion.rescue.followUp((EntityLivingBase)target);
-        int windup = pair != null ? 7 : hammer ? 6 : tenth ? 5 : rescue ? 4 : 3;
-        if (basic && pair == null && footwork.settling((EntityLivingBase)target, windup)) return false;
-        int duration = pair != null ? ("pair_launch".equals(pair) ? 12 : 11)
-                : hammer ? 15 : tenth ? 13 : rescue ? 8 : 10;
-        String clip = pair != null ? pair : rescue ? "combo1" : hammer ? "air_hammer"
-            : rear || duel.launch.flanking() ? "flank_punch" : tenth ? "push_kick"
+        int duration = pair != null ? (FighterCombo.finisher(pair) ? 12 : 11)
+                : hammer ? 15 : finishing ? 13 : rescue ? 8 : 10;
+        String clip = blink ? "lead_jab" : pair != null ? pair : rescue ? "combo1" : hammer ? "air_hammer"
+            : rear || duel.launch.flanking() ? "flank_punch" : finishing ? "push_kick"
+            : titan ? (meleeComboIndex == 1 ? "cross_punch" : "lead_jab")
             : basic ? (second ? "cross_punch" : "lead_jab")
             : duel.launch.kicking() || meleeComboIndex == 1 ? "rush_kick" : "rush_jabs";
-        if (!startAction(clip, duration)) return false;
-        punchTarget = (EntityLivingBase) target;
+        MeleeTiming timing = MeleeTiming.forMove(currentModelKey(), clip);
+        int windup = pair != null ? timing.hit : timing.ticks(hammer ? 6 : finishing ? 5 : rescue ? 4 : 3);
+        // onGround can still describe the block we just left. Let the
+        // navigator finish the descent before committing a grounded punch.
+        if (basic && !blink && !duel.launch.flanking() && !air.active() && !plantedForPunch()) return false;
+        if (basic && pair == null && footwork.settling((EntityLivingBase)target, windup)) return false;
+        EntityLivingBase victim = (EntityLivingBase)target;
+        boolean home = basic && !blink && !duel.launch.flanking() && pursuit.canLunge(victim);
+        // Only the lead jab earns a planted approach. A previous hit can
+        // select a cross or finisher here even after the opponent moved away.
+        if (approach && (!"lead_jab".equals(clip) || !home || !pursuit.canApproachJab(victim))) return false;
+        int linkedBeat = basic && !blink && pair != null && !tapOpening ? duel.linkedBeat((EntityPlayer)target) : 0;
+        if (!startAction(clip, duration, linkedBeat)) return false;
+        runnerStrike = intercept;
+        punchTarget = victim;
         punchOriginX = posX;
         punchOriginY = posY;
         punchOriginZ = posZ;
-        steppedIn = ("lead_jab".equals(clip) || basic && pair != null && !footwork.active() && !footwork.recoiling(punchTarget))
+        steppedIn = !titan && !home && !blink && ("lead_jab".equals(clip) || basic && pair != null && !footwork.active() && !footwork.recoiling(punchTarget))
                 && stepIntoJab(punchTarget);
-        commitStrike(punchTarget);
+        commitStrike(punchTarget, home, approach || "lead_jab".equals(clip));
         if (target instanceof EntityPlayer) duel.started((EntityPlayer)target, null);
         punchWindup = windup;
         pairDelay = 0;
-        meleeCooldown = pair != null ? 10 : duration;
+        meleeCooldown = pair != null ? timing.interval : actionTicks;
+        if (breakOpponent == target.getEntityId() && ticksExisted <= breakFollowUntil && pair != null) {
+            meleeCooldown += 6;
+            breakOpponent = -1;
+        }
         meleeComboIndex = basic || duel.launch.kicking() ? 0 : 1 - meleeComboIndex;
         return true;
     }
@@ -1331,10 +2143,36 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
     }
 
     private void tickPunch() {
+        if (punchTarget instanceof EntityPlayer && !duel.launch.hammering() && !duel.launch.kicking()
+                && (!"flank_punch".equals(getCurrentAction()) || runnerStrike)) {
+            double fromX = posX, fromY = posY, fromZ = posZ;
+            if (pursuit.follow(punchTarget, punchWindup)) {
+                // Translate the pre-jab reach check only by real running steps,
+                // never by the lunge, knockback, or the player's displacement.
+                if (steppedIn) {
+                    punchOriginX += posX-fromX;
+                    punchOriginY += posY-fromY;
+                    punchOriginZ += posZ-fromZ;
+                }
+                strikeY += posY-fromY;
+            }
+            // A late flight update can put an escaping player several blocks
+            // beyond the lane after an otherwise legal close-range start.
+            // Drop the jab now, before the swing sound or a stale impact.
+            if (punchWindup > 1 && punchTarget == getAttackTarget()
+                    && outsideAirWindup(punchTarget) && !reaction.occupied()
+                    && !breakKick && !blinkReply() && !duel.lights.active() && !companion.rescue.active()
+                    && (performingPair() || "lead_jab".equals(getCurrentAction()) || "cross_punch".equals(getCurrentAction()))) {
+                missedStrike(punchTarget);
+                meleeComboIndex = 0;
+                duel.missedPunch((EntityPlayer)punchTarget, punchWindup - 1);
+                return;
+            }
+        }
         if ("drive_punch".equals(getCurrentAction())) {
             EntityPlayer p = (EntityPlayer)punchTarget;
             if (p != getAttackTarget() || !CombatRules.canHit(this, p) || !canEntityBeSeen(p)
-                    || !isActionLocked() || isAiFrozenForTest() || reaction.occupied()
+                    || !isActionLocked() || reaction.occupied()
                     || driveAir != air.active() || isSkillSuppressed()) {
                 meleeComboIndex = 0;
                 cancelAction();
@@ -1357,13 +2195,8 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         }
         if (punchWindup == 2 && !reaction.occupied()) CombatSounds.swing(this, false);
         if (performingPair() && punchTarget == getAttackTarget() && !reaction.occupied()) {
-            if (punchWindup == 7) CombatSounds.swing(this, true);
-            // The lead contact is cosmetic. No damage event or velocity on this frame.
-            if (punchWindup == 6 && canLandStrike(punchTarget, true)) {
-                DbeKiImpact.contact(this, punchTarget, DbeKiImpact.LIGHT, .58F, true);
-            }
             // A delayed client position can still be above the landing at tick ten.
-            boolean kick = "pair_launch".equals(getCurrentAction());
+            boolean kick = FighterCombo.finisher(getCurrentAction());
             // A grounded finish needs the full upward impulse. Striking a
             // descending player early shortens the kick by several blocks.
             if (punchWindup == 1 && pairDelay < (kick ? 4 : 3) && footwork.recoiling(punchTarget)
@@ -1424,10 +2257,11 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
     // Close the last fraction of a block on the lead foot. Only the NPC moves.
     // Both the step and its original reach are fixed before the windup.
     private boolean stepIntoJab(EntityLivingBase target) {
+        if (pursuit.movedThisTick()) return false;
         double dx = target.posX - posX, dz = target.posZ - posZ;
         double length = Math.hypot(dx, dz);
         if (length <= 1.17 || Math.abs(target.posY - posY) > 1) return false;
-        double scale = Math.min(.68, length - 1.17) / length;
+        double scale = Math.min(MovingTarget.STEP_LIMIT, length - 1.17) / length;
         double x = dx * scale, z = dz * scale;
         boolean grounded = !isFlightActive();
         if (!EscapeRoute.safeStep(this, x*.5, 0, z*.5, grounded)
@@ -1436,8 +2270,8 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         return true;
     }
 
-    // Commit the attack direction during the tell. A player can step behind a punch
-    // even if navigation turns the mob to face them before the contact frame.
+    // Navigation cannot steer a committed strike. Only a bounded correction
+    // during an ordinary melee windup can change its lane.
     boolean strikeCommitted() {
         return punchTarget != null || skills.castingMelee();
     }
@@ -1445,7 +2279,7 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
     private static boolean isRush(String action) {
         return isPair(action) || "lead_jab".equals(action) || "rush_jabs".equals(action) || "rush_kick".equals(action) || "drive_punch".equals(action)
             || "cross_punch".equals(action) || "body_hook".equals(action) || "turn_kick".equals(action)
-            || "flank_punch".equals(action) || "air_knee".equals(action) || "burst_hook".equals(action) || "flight_punch".equals(action);
+            || "flank_punch".equals(action) || "vanish_kick".equals(action) || "air_knee".equals(action) || "burst_hook".equals(action) || "flight_punch".equals(action);
     }
 
     private static boolean isPair(String action) { return action != null && action.startsWith("pair_"); }
@@ -1456,8 +2290,9 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         return isActionLocked() && strikeClip(getCurrentAction());
     }
 
-    private static boolean strikeClip(String action) {
-        if (action != null && action.startsWith("broly_")) return true;
+    static boolean strikeClip(String action) {
+        if (DbeHammer.THROW.equals(action) || DbeHammer.CATCH.equals(action)) return true;
+        if (action != null && (action.startsWith("broly_") || action.startsWith("giant_"))) return true;
         return "grab".equals(action) || "power_punch".equals(action) || "push_kick".equals(action) || "uppercut".equals(action)
             || "air_hammer".equals(action) || "lift_dash".equals(action) || "flank_dash".equals(action)
             || "low_sweep".equals(action)
@@ -1465,6 +2300,15 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
     }
 
     void commitStrike(EntityLivingBase target) {
+        String move = getCurrentAction();
+        boolean regular = "cross_punch".equals(move) || "power_punch".equals(move)
+                || "push_kick".equals(move) || "uppercut".equals(move) || "low_sweep".equals(move)
+                || "turn_kick".equals(move);
+        commitStrike(target, regular && pursuit.canLunge(target), "power_punch".equals(move));
+    }
+
+    private void commitStrike(EntityLivingBase target, boolean home, boolean opener) {
+        pursuit.beginStrike(target, home, opener);
         strikeY = footwork.aimY(target);
         // Aim a little above the feet during a real ground bounce. A standing
         // target and a slightly late landing both stay in the original arc.
@@ -1477,16 +2321,32 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         }
     }
 
-    boolean canLandStrike(EntityLivingBase target) {
-        return canLandStrike(target, false);
+    void lowerAirStrike(EntityLivingBase target, double down) {
+        if (punchTarget != target || !air.active()) return;
+        double before = posY;
+        moveInFlight(0, -down, 0);
+        if (strikeY > target.posY) strikeY = Math.max(target.posY, strikeY + posY - before);
     }
 
-    private boolean canLandStrike(EntityLivingBase target, boolean glance) {
-        if (!CombatRules.canHit(this, target) || getDistanceToEntity(target) > MELEE_ENTER_DISTANCE
+    void steerStrike(double yaw) {
+        strikeX = -Math.sin(yaw);
+        strikeZ = Math.cos(yaw);
+        rotationYawHead = rotationYaw = renderYawOffset = (float)Math.toDegrees(yaw);
+    }
+
+    void followSkillStrike(EntityLivingBase target, int remaining) {
+        double fromY = posY;
+        if (pursuit.follow(target, remaining)) strikeY += posY-fromY;
+    }
+
+    boolean canLandStrike(EntityLivingBase target) {
+        if (!CombatRules.canHit(this, target) || TitanBattle.reach(this, target) > MELEE_ENTER_DISTANCE
                 || !air.aligned(target) || !canEntityBeSeen(target)) return false;
+        if (getProfile().role.ordinary() && !OrdinaryCombat.inReach(this, target)) return false;
         double dx = target.posX - posX, dz = target.posZ - posZ;
         double length = Math.hypot(dx, dz) * Math.hypot(strikeX, strikeZ);
         double dot = strikeX * dx + strikeZ * dz;
+        if (TitanBattle.match(this, target) && TitanBattle.reach(this, target) == 0) return true;
         if (!(target instanceof EntityPlayer)) return length < .05 || dot >= length * .5;
         // Test the committed lane as well as the arc. A straight punch cannot
         // catch an opponent one body-width off line just because they are close.
@@ -1497,16 +2357,16 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
             return dot >= length * .25 && height >= -.55 && height <= .48 && getDistanceToEntity(target) <= 2.05;
         boolean hook = "body_hook".equals(move) || "burst_hook".equals(move);
         if (hook && Math.hypot(dx, dz) > 1.55) return false;
-        if ("flight_punch".equals(move) && getDistanceToEntity(target) > 1.8) return false;
+        if ("flight_punch".equals(move) && (getDistanceToEntity(target) > 1.8 || Math.abs(height) > .78)) return false;
         if ("turn_kick".equals(move) || hook)
             return dot >= length * .57 && Math.abs(height) <= .85;
         double width = .66;
-        if ("rush_kick".equals(move) || "push_kick".equals(move) || "pair_launch".equals(move)) width = .88;
+        if ("rush_kick".equals(move) || "push_kick".equals(move) || FighterCombo.finisher(move)) width = .88;
         if ("air_knee".equals(move) && Math.hypot(dx, dz) > 1.15) return false;
         if ("uppercut".equals(move) || "air_knee".equals(move)) width = .78;
         if ("air_hammer".equals(move)) width = .82;
-        if (!"uppercut".equals(move) && !"air_hammer".equals(move)
-                && Math.abs(target.posY - strikeY) > (glance && footwork.recoiling(target) ? 1.05 : .78)) return false;
+        if (!"uppercut".equals(move) && !"air_hammer".equals(move) && !"flight_punch".equals(move)
+                && Math.abs(target.posY - strikeY) > .78) return false;
         return dot >= length * .68 && Math.abs(strikeX*dz - strikeZ*dx) <= width * Math.hypot(strikeX, strikeZ);
     }
 
@@ -1517,37 +2377,56 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
     private void resolvePunch() {
         EntityLivingBase target = punchTarget;
         punchTarget = null;
+        boolean reversal = breakKick;
+        breakKick = false;
         EntityPlayer player = target instanceof EntityPlayer ? (EntityPlayer) target : null;
         boolean hammer = "air_hammer".equals(getCurrentAction());
-        if (target != getAttackTarget() || !canLandStrike(target) || reaction.occupied()
+        boolean backKick = "vanish_kick".equals(getCurrentAction());
+        boolean turned = backKick && player != null && !behindPlayer(player);
+        if (turned || backKick && player == null
+                || target != getAttackTarget() || !canLandStrike(target) || reaction.occupied()
                 || (steppedIn && target.getDistanceSq(punchOriginX, punchOriginY, punchOriginZ)
                     > MELEE_ENTER_DISTANCE * MELEE_ENTER_DISTANCE)
                 || ("flank_punch".equals(getCurrentAction()) && !duel.launch.flanking()
-                    && (player == null || !duel.lights.behind(player)))
+                    && (player == null || !(runnerStrike ? pursuit.behind(player) : duel.lights.behind(player))))
                 || (hammer && (!duel.launch.hammering() || !air.canHammer(target)))) {
             companion.rescue.stopFollowUp();
             if (!reaction.occupied()) {
                 missedStrike(target);
-                duel.jabResult(target, false);
+                if (reversal && player != null && target == getAttackTarget() && duel.ownsExchange(player)) {
+                    if (turned && canLandStrike(player)) reaction.sawKickTurn(player);
+                    duel.missedReversal(player);
+                } else duel.jabResult(target, false);
                 if (player != null) meleeComboIndex = 0;
             }
             return;
         }
         float damage = (float) getEntityAttribute(SharedMonsterAttributes.attackDamage).getAttributeValue();
         float before = target.getHealth();
-        float vitality = player == null ? 0 : CombatRules.vitality(player);
+        double vitality = player == null ? 0 : CombatRules.vitality(player);
         HitResponse.Strike strike = new HitResponse.Strike(this, target);
-        boolean hit = target.attackEntityFrom(strike, damage);
+        boolean hit = strike.melee(target, damage);
+        if (contest != null) return;
         boolean landed = player != null ? CombatRules.vitality(player) < vitality : target.getHealth() < before;
-        if (player != null && landed && !strike.blocked && !duel.launch.kicking() && !hammer
+        if (!getProfile().role.ordinary() && player != null && landed && !strike.blocked && !strike.resisted && !duel.launch.kicking() && !hammer
+                && !pursuit.carriedInFlight(player)
                 && ("lead_jab".equals(getCurrentAction()) || "cross_punch".equals(getCurrentAction())
-                    || "drive_punch".equals(getCurrentAction()) || performingPair() && !"pair_launch".equals(getCurrentAction())))
+                    || "drive_punch".equals(getCurrentAction()) || performingPair() && !FighterCombo.finisher(getCurrentAction())))
             footwork.start(player, 9, true);
-        if (player != null && !landed) duel.resisted(player);
+        if (backKick && player != null && landed && !strike.blocked && !duel.lights.rear()) {
+            duel.knockedBack();
+            kickLaunch.begin(player, .35);
+        }
+        if (reversal && landed && !strike.blocked) mind.connected(target);
+        else if (player != null && strike.resisted && FighterCombo.finisher(getCurrentAction())) {
+            // End the string, without forcing a launch on a much stronger opponent.
+            duel.resisted(player);
+        }
+        else if (player != null && !landed) duel.checkedPunch(player, strike.blocked);
         else duel.jabResult(target, landed && !strike.blocked);
         if (landed) DbeKiImpact.contact(this, target,
-                strike.blocked ? DbeKiImpact.GUARD : hammer || "push_kick".equals(getCurrentAction()) || "pair_launch".equals(getCurrentAction())
-                    || "flank_punch".equals(getCurrentAction()) ? DbeKiImpact.HEAVY : DbeKiImpact.LIGHT, hammer ? .85F : .75F);
+                strike.blocked ? DbeKiImpact.GUARD : hammer || backKick || "push_kick".equals(getCurrentAction()) || FighterCombo.finisher(getCurrentAction())
+                    || "flank_punch".equals(getCurrentAction()) ? DbeKiImpact.HEAVY : DbeKiImpact.LIGHT, hammer ? .85F : FighterCombo.contactHeight(getCurrentAction()));
         if (hit && landed && !strike.blocked && target.getHealth() < before) companion.rescue.landed(target);
         else companion.rescue.stopFollowUp();
     }
@@ -1560,12 +2439,8 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
     }
 
     private void tuneDbcAi() {
-        try {
-            // CN: 直接置空，不再运行 DBC 的 AAiSystem。 EN: Drop DBC's AAiSystem entirely.
-            this.aaiSystem = null;
-            applyProfileMoveSpeed();
-        } catch (Throwable ignored) {
-        }
+        this.aaiSystem = null;
+        applyProfileMoveSpeed();
     }
 
     /**
@@ -1587,46 +2462,189 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         }
     }
 
-    /** CN: 反射读取 CNPC+ 当前技能，确认是 heavy_hit。 EN: Reflect CNPC+ current ability to confirm heavy_hit. */
     private static boolean isHeavyHitCaster(Entity entity) {
-        if (entity == null || !entity.getClass().getName().contains("EntityNPCInterface")) {
-            return false;
+        return com.dragonblockentities.compat.CnpcIntegration.isHeavyHitCaster(entity);
+    }
+
+    // JRMCore adds the DBC strength bonus after attackEntityFrom and writes
+    // the result directly to health. Scale that loss once, before death checks.
+    private boolean guardingPlayerPunch, preciseGuard;
+    private HitPrecision precision;
+
+    // The DBC writer has accepted this hit and is about to call setHealth.
+    // NPC+ updates regeneration before the Fight task, even on its first tick.
+    public float precisePunchHealth(EntityLivingBase body, float damage, float vanilla) {
+        float hp = body.getHealth();
+        if (!Float.isFinite(hp) || hp - damage != vanilla || damage >= hp
+                || this instanceof DbeTestEntity) return vanilla;
+        if (body == this && guardingPlayerPunch) {
+            if (HitResponse.breaksGuard(damage, getMaxHealth())) guardingPlayerPunch = false;
+            else {
+                damage *= HitResponse.BLOCKED_FRACTION;
+                preciseGuard = true;
+            }
         }
-        try {
-            java.lang.reflect.Field abilitiesField = entity.getClass().getField("abilities");
-            Object abilities = abilitiesField.get(entity);
-            if (abilities == null) {
-                return false;
+        if (precision == null) precision = new HitPrecision();
+        float value = precision.debit(body.getEntityId(), hp, damage);
+        // No artificial damage, counter charge or stagger for a rounded contact.
+        if (value == hp) powers.hit();
+        return value;
+    }
+
+    ExecutionGuard swingBeforeExecution;
+    private boolean titanDamage;
+    int titanImpact = -100, titanGuardUntil = -1;
+    int pendingArrowFire, titanEffectTick = -1;
+
+    @Override
+    public void setFire(int seconds) {
+        if (seconds <= 0 || !TitanBattle.interceptFire(this, seconds)) super.setFire(seconds);
+    }
+
+    @Override
+    public void addPotionEffect(net.minecraft.potion.PotionEffect effect) {
+        if (effect.getPotionID() == net.minecraft.potion.Potion.wither.id && TitanBattle.resistEffect(this)) return;
+        super.addPotionEffect(effect);
+    }
+
+    // DataWatcher #6 is the actual vanilla HP storage. A raw write can bypass
+    // setHealth entirely. Track the most recent value, including non-lethal
+    // direct deductions. The watcher callback runs after the new value is set.
+    private float lastHealth;
+
+    @Override
+    public void func_145781_i(int slot) {
+        if (slot == 6 && worldObj != null && !worldObj.isRemote) {
+            float hp = getHealth();
+            if (!(hp > 0) && ExecutionGuard.forcedZero(this, lastHealth)) {
+                // A swing rollback may already have restored the pre-hit value.
+                if (!(getHealth() > 0)) super.setHealth(lastHealth);
+                return;
             }
-            Object ability = null;
-            for (String methodName : new String[] { "getCurrentAbility", "getActiveAbility" }) {
-                try {
-                    ability = abilities.getClass().getMethod(methodName).invoke(abilities);
-                    if (ability != null) break;
-                } catch (NoSuchMethodException ignored) {
-                }
-            }
-            if (ability == null) {
-                return false;
-            }
-            Object typeId = ability.getClass().getMethod("getTypeId").invoke(ability);
-            return "ability.cnpc.heavy_hit".equals(String.valueOf(typeId));
-        } catch (Throwable ignored) {
-            return false;
+            // Includes direct watcher damage. Ignore construction, forced
+            // zero and client-only models (atlas, party and renderer previews).
+            if (hp > 0 && hp < lastHealth && powers != null) rememberOutfit(hp, getMaxHealth());
+            lastHealth = hp;
         }
+        super.func_145781_i(slot);
+    }
+
+    @Override
+    public void setHealth(float value) {
+        if (!(value > 0) && ExecutionGuard.forcedZero(this, getHealth())) return;
+        if (titanDamage && value < 1F) value = Math.min(1F, getHealth());
+        boolean guardPaid = preciseGuard;
+        preciseGuard = false;
+        if (guardingPlayerPunch && !guardPaid && value < getHealth()) {
+            // Vanilla passes the original amount to attackEntityFrom. Check
+            // the final HP write too, after DBC adds attributes and ki.
+            float hit = getHealth() - value;
+            if (HitResponse.breaksGuard(hit, getMaxHealth())) guardingPlayerPunch = false;
+            else value = getHealth() - hit * HitResponse.BLOCKED_FRACTION;
+        }
+        // A lethal value accepted by the normal damage/NBT path is final.
+        // Do not mistake the nested watcher notification for a forced write.
+        if (!(value > 0)) lastHealth = 0;
+        super.setHealth(value);
     }
 
     @Override
     public boolean attackEntityFrom(DamageSource source, float amount) {
-        if (source.getEntity() instanceof EntityPlayer && companion.belongsTo((EntityPlayer) source.getEntity())) return false;
+        int fire = pendingArrowFire;
+        pendingArrowFire = 0;
+        titanEffectTick = -1; // Another hit in the same tick has its own source.
+        if (ExecutionGuard.rejects(this, source, amount)) return false;
+        boolean vsTitan = TitanBattle.incoming(this, source);
+        if (fire > 0 && !(vsTitan && source.getSourceOfDamage() instanceof net.minecraft.entity.projectile.EntityArrow))
+            super.setFire(fire);
+        if (vsTitan) titanEffectTick = ticksExisted;
+        if (vsTitan && amount > 0) {
+            amount = Math.min(amount, Math.max(0F, getHealth() - 1F));
+            if (amount <= 0) return false;
+        }
+        if (source.getEntity() instanceof DbeMobEntity && squad.friend((DbeMobEntity)source.getEntity())) return false;
+        if (companion.party.downed() && source != DamageSource.outOfWorld) return false;
+        if (source.getEntity() instanceof EntityPlayer && companion.belongsTo((EntityPlayer) source.getEntity()) && !companion.berserk()) return false;
+        if (!worldObj.isRemote && amount > 0 && reaction.slipsLight(source)) {
+            if (comboContact != null) comboContact.slipped = true;
+            return false;
+        }
+        if (!worldObj.isRemote && amount > 0 && evasion.avoids(source)) {
+            if (comboContact != null && comboContact.player == source.getEntity()) comboContact.slipped = true;
+            brain.retaliate((EntityPlayer)source.getEntity());
+            return false;
+        }
         float before = getHealth();
         double beforeMotionX = motionX, beforeMotionY = motionY, beforeMotionZ = motionZ;
-        boolean blocked = !worldObj.isRemote && !aiFrozenForTest && reaction.canBlock(source, amount);
-        boolean hurt = super.attackEntityFrom(source, blocked ? amount * .35F : amount);
+        boolean crush = comboContact != null && comboContact.player == source.getEntity() && comboContact.crush;
+        boolean blocked = !crush && !worldObj.isRemote && reaction.canBlock(source, amount);
+        boolean previousGuard = guardingPlayerPunch;
+        boolean previousTitanDamage = titanDamage;
+        titanDamage = vsTitan;
+        guardingPlayerPunch = blocked && source.getEntity() instanceof EntityPlayer;
+        boolean hurt;
+        try {
+            hurt = super.attackEntityFrom(source, blocked && !guardingPlayerPunch
+                    ? amount * HitResponse.BLOCKED_FRACTION : amount);
+            if (source.getEntity() instanceof EntityPlayer) blocked = guardingPlayerPunch;
+        } finally {
+            preciseGuard = false;
+            guardingPlayerPunch = previousGuard;
+            titanDamage = previousTitanDamage;
+        }
+        boolean roundedTap = !worldObj.isRemote && hurt && amount > 0 && getHealth() == before
+                && Math.ulp(before) > 1 && PlayerMelee.bareStrike(source);
+        if (!worldObj.isRemote && (getHealth() < before || roundedTap)) powers.hit();
+        if (vsTitan) {
+            motionX = beforeMotionX;
+            motionY = beforeMotionY;
+            motionZ = beforeMotionZ;
+            return hurt;
+        }
         if (hurt && !worldObj.isRemote) {
+            if (companion.party.downed()) return true;
+            if (squad.active() && getHealth()<before && source.getEntity() instanceof EntityPlayer)
+                squad.hitBy((EntityPlayer)source.getEntity());
+            if (evasion.active() && getHealth() < before) evasion.stop();
             Entity attacker = source.getEntity();
             if (!isEntityAlive()) return hurt;
+            if (!blocked && getHealth() < before && attacker instanceof EntityLivingBase
+                    && attacker != this && !isOnSameTeam((EntityLivingBase)attacker)) {
+                ki.tookDamage();
+                counterEnergy.hurt();
+            }
             if (attacker instanceof EntityLivingBase) brain.retaliate((EntityLivingBase) attacker);
+            if (attacker instanceof EntityPlayer && comboContact == null
+                    && before >= getHealth() && before - getHealth() <= .001F * getMaxHealth()
+                    && (roundedTap || before > getHealth() && PlayerMelee.bareStrike(source))) {
+                if (before > getHealth() && !blocked) {
+                    ki.onDamage((EntityLivingBase)attacker, true, before - getHealth(), getMaxHealth());
+                    if (attacker == getAttackTarget()) mind.tookHit((EntityPlayer)attacker, before - getHealth());
+                }
+                motionX = beforeMotionX;
+                motionY = beforeMotionY;
+                motionZ = beforeMotionZ;
+                reaction.hit((EntityPlayer)attacker, before - getHealth(), true, blocked, amount, true);
+                velocityChanged = true;
+                return hurt;
+            }
+            Entity shot = source.getSourceOfDamage();
+            boolean piercing = shot instanceof DbeKiWave && ((DbeKiWave) shot).isSpiral()
+                    || shot instanceof JinRyuu.JRMCore.entity.EntityEnergyAtt
+                    && ((JinRyuu.JRMCore.entity.EntityEnergyAtt) shot).isSpiral();
+            if (piercing) {
+                // Penetration never enters the heavy launch or melee recoil path.
+                motionX = beforeMotionX;
+                motionY = beforeMotionY;
+                motionZ = beforeMotionZ;
+                if (getHealth() < before) {
+                    ki.stop(false);
+                    if (attacker instanceof EntityPlayer && attacker == getAttackTarget())
+                        mind.tookHit((EntityPlayer) attacker, before - getHealth());
+                    if (!isActionLocked() && !reaction.occupied() && !isCasting()) startAction("hit_left", 5);
+                }
+                return hurt;
+            }
             boolean heavyNpcHit = amount >= getMaxHealth() * 0.05F && isHeavyHitCaster(attacker);
             if (heavyNpcHit) {
                 // CN: 近似联动 CNPC+ Heavy Hit：NPC 重击达到 5% 最大生命 → absorb 击飞。
@@ -1634,7 +2652,7 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
                 startAbsorbKnockback(attacker, amount);
                 return hurt;
             }
-            if (attacker instanceof EntityLivingBase && !aiFrozenForTest && getHealth() < before) {
+            if (attacker instanceof EntityLivingBase && getHealth() < before) {
                 // Ignore vanilla knockback on a trade. HitResponse chooses whether
                 // to stop a movement, preserve a committed attack or start a launch.
                 motionY = beforeMotionY;
@@ -1643,15 +2661,16 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
                     motionZ = beforeMotionZ;
                     if (!blocked && attacker == getAttackTarget()) {
                         mind.tookHit((EntityPlayer)attacker, before - getHealth());
-                        if (ki.charging()) mind.disrupted((EntityLivingBase)attacker);
                     }
                 }
-                ki.stop(false); // Standalone energy refill, independent of skill windups.
-                boolean direct = source.getSourceOfDamage() == attacker && !source.isProjectile() && !source.isMagicDamage();
+                boolean direct = source.getSourceOfDamage() == attacker && !source.isProjectile()
+                    && !source.isMagicDamage() && !PlayerEvasion.isKi(source);
+                boolean light = direct && PlayerMelee.bareStrike(source);
+                ki.onDamage((EntityLivingBase)attacker, light && !blocked, before - getHealth(), getMaxHealth());
                 if (blocked && source instanceof HitResponse.Strike) ((HitResponse.Strike)source).blocked = true;
-                reaction.hit((EntityLivingBase) attacker, before - getHealth(), direct, blocked, amount);
-                if (source.getSourceOfDamage() instanceof JinRyuu.JRMCore.entity.EntityEnergyAtt)
-                    reaction.dbcContact((JinRyuu.JRMCore.entity.EntityEnergyAtt)source.getSourceOfDamage());
+                reaction.hit((EntityLivingBase) attacker, before - getHealth(), direct, blocked, amount, light);
+                if (!blocked && source.getSourceOfDamage() instanceof JinRyuu.JRMCore.entity.EntityEnergyAtt)
+                    KiImpulse.nativeHit((JinRyuu.JRMCore.entity.EntityEnergyAtt)source.getSourceOfDamage(),this);
                 velocityChanged = true;
             }
         }
@@ -1659,15 +2678,25 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
     }
 
     @Override
+    public void setDead() {
+        if (!ExecutionGuard.forcedRemoval(this)) super.setDead();
+    }
+
+    @Override
     public void onDeath(DamageSource source) {
+        if (!worldObj.isRemote && getHealth() > 0 && ExecutionGuard.protects(this)) {
+            ExecutionGuard.refuse(this);
+            return;
+        }
+        if (!worldObj.isRemote) powers.clearBonus();
+        if (!worldObj.isRemote && companion.bound() && companion.party.collapse(source)) return;
         // CN: 死亡时立刻取消蓄力/爆气/脚本位移，只播死亡动作。
         // EN: Cancel charge/aura/scripted movement so death does not keep bursting.
         interruptForHit();
         setCasting(false, -1);
         setChargeVisualActive(false);
-        burstTicks = 0;
-        dataWatcher.updateObject(DW_BURST, 0);
-        setStateBit(STATE_EMPOWERED, false);
+        auraBurst(0);
+        setStateBit(EntitySync.EMPOWERED, false);
         cancelAction();
         startAction("death", 24);
         super.onDeath(source);
@@ -1675,131 +2704,23 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
 
     // ---------------------------------------------------------------- GeckoLib
 
-    private <E extends IAnimatable> PlayState mainPredicate(AnimationEvent<E> event) {
-        AnimationController<?> controller = event.getController();
-        // While a one-shot action is running the action controller owns the rig.
-        // If the locomotion controller keeps writing arm/leg queues, it can
-        // overwrite the action and ki_kame ends up with idle arms.
-        if (stateBit(STATE_ACTION)) {
-            this.lastMainAnimation = null;
-            return PlayState.STOP;
-        }
-        // Recoil is an explicit server action. Vanilla hurtTime also runs on
-        // trades and must never add a hurt loop between two attack clips.
-        String anim;
-        if (this.deathTime > 0) {
-            anim = "death";
-        } else if (visualBit(VISUAL_BEAM)) {
-            // Recoil changes limbSwingAmount even with no forward input.
-            anim = flyingPose() ? "fly_idle" : "idle";
-        } else if (holdingPunchPose()) {
-            anim = "fly_brace";
-        } else if (!onGround && !stateBit(STATE_FLYING)
-                && !chargingSpiritBomb()
-                && (motionY > 0.015D || fallDistance > 0.2F)) {
-            // CN: 普通过跳/下落一直播 jump；飞行和元气弹升空不走这里。
-            // EN: Normal airborne play "jump"; flight and Spirit Bomb ascent are excluded.
-            anim = "jump";
-        } else {
-            // limbSwingAmount keeps decaying after the mob stops, which made a
-            // stationary mob play "run in place". Decide from actual velocity.
-            // Client motionX/motionZ are not reliable for a server-driven mob:
-            // the server can slide the entity while the client still has motion 0
-            // (idle animation while sliding). limbSwingAmount follows the actual
-            // client-side position changes, so use it as the primary signal.
-            double speed = Math.sqrt(motionX * motionX + motionZ * motionZ);
-            float limb = event.getLimbSwingAmount();
-            boolean moving = limb > 0.01F || speed > 0.015D;
-            EntityLivingBase chase = getAttackTarget();
-            boolean chasing = chase != null && getDistanceToEntity(chase) > 4.0D;
-            boolean running = moving && (limb > 0.35F || speed > 0.06D || chasing);
-            if (stateBit(STATE_FLYING)) {
-                double travel = Math.hypot(posX - prevPosX, posZ - prevPosZ);
-                double threshold = "fly_fast".equals(lastMainAnimation) ? .10 : .18;
-                anim = preparingFlyingPunch() ? "fly_ready" : chaseFlight() ? "fly_chase"
-                    : travel > threshold ? "fly_fast" : "fly_idle";
-            } else if (moving) {
-                anim = running ? "run" : "walk";
-            } else {
-                anim = "idle";
-            }
-        }
-        if (!anim.equals(this.lastMainAnimation)) {
-            controller.transitionLengthTicks = "fly_brace".equals(anim) ? 3 : "fly_ready".equals(anim) ? 1.6
-                    : "fly_chase".equals(anim) ? 1.25 : stateBit(STATE_FLYING) ? 2.5 : 5;
-            this.lastMainAnimation = anim;
-            controller.markNeedsReload();
-            controller.setAnimation(new AnimationBuilder().loop(anim));
-        }
-        return PlayState.CONTINUE;
-    }
+    // Dedicated servers do not allocate controller state for fighters they never render.
+    private FighterPlayback playback;
+    private boolean idleDisabled, hostAttacking;
 
-    private String lastActionAnimation;
-    private int lastActionRemaining;
+    /** NPC+ owns the persisted flag. The renderer copies it to this display model. */
+    public void setIdleDisabled(boolean disabled) { idleDisabled = disabled; }
+    public boolean idlePaused() { return playback != null && playback.paused(); }
+    public boolean idleDisabled() { return idleDisabled; }
+    public void setHostAttacking(boolean attacking) { hostAttacking = attacking; }
 
-    private String lastMainAnimation;
-
-    private <E extends IAnimatable> PlayState actionPredicate(AnimationEvent<E> event) {
-        AnimationController<?> controller = event.getController();
-        String action = getCurrentAction();
-        if ("dash_front".equals(action) && flyingPose()) action = "air_dash";
-        if (stateBit(STATE_ACTION) && action != null) {
-            // Let the hands reach the muzzle just before the wave spawns, even if
-            // the client first saw the windup several ticks after its start.
-            boolean thrust = ("ki_galick".equals(action) || "ki_masenko".equals(action)
-                    || "ki_burning".equals(action)) && castTimerTicks() <= 2;
-            if (thrust) action += "_release";
-            // Do NOT call setAnimation() every frame. GeckoLib 3 treats a repeated
-            // playOnce while currentAnimation is null as a reload request, so the
-            // action clip would stay on its first frame (ki_kame looked wrong /
-            // frozen). Set it once per action change instead.
-            // A second hit may restart the same clip without an intervening idle packet.
-            int remaining = dataWatcher.getWatchableObjectInt(DW_ACTION);
-            // A miss opens the punish window immediately. Play out the current
-            // swing before blending to the six-tick recovery. A hit still interrupts.
-            if ("recover".equals(action) && remaining > 6 && !"grab".equals(lastActionAnimation) && strikeClip(lastActionAnimation)
-                    && controller.getCurrentAnimation() != null) return PlayState.CONTINUE;
-            if (!action.equals(this.lastActionAnimation) || remaining > lastActionRemaining) {
-                this.lastActionAnimation = action;
-                controller.markNeedsReload();
-                // Contacts are authored at the server hit frame; avoid adding a two-tick blend to the tell.
-                boolean impact = "grabbed".equals(action) || action.startsWith("hit_") || "stagger".equals(action)
-                    || action.startsWith("air_slip_") || "air_recover".equals(action);
-                boolean slip = "dodge".equals(action) && remaining <= 6;
-                controller.transitionLengthTicks = thrust || impact || slip || performingStrike() || "air_dash".equals(action)
-                    || "ki_laser".equals(action) || "guard".equals(action) || "guard_hit".equals(action) ? .35 : 2;
-                // Complete the lateral turn within the six-tick escape. Restore normal speed on the next clip.
-                controller.setAnimationSpeed(slip ? 1.45D : 1.0D);
-                controller.setAnimation("ki_focus".equals(action) ? new AnimationBuilder().loop(action)
-                    : new AnimationBuilder().playOnce(action));
-            }
-            lastActionRemaining = remaining;
-            return PlayState.CONTINUE;
-        }
-        this.lastActionAnimation = null;
-        // CN: 动作结束后立刻停止控制器，避免 ki_spiritbomb 这种 loop 动作
-        //     停留在最后一帧，把手臂/头部姿态永久留在模型上。
-        // EN: Stop the controller immediately after the action; otherwise a looping
-        //     clip can leave arm/head bones stuck in the last pose.
-        return PlayState.STOP;
-    }
+    public boolean injuryAlert() { return hostAttacking || visualBit(EntitySync.ALERT); }
+    public boolean relaxedPose() { return playback != null && playback.relaxedPose(); }
 
     @Override
     public void registerControllers(AnimationData data) {
-        AnimationController<DbeMobEntity> main = new AnimationController<DbeMobEntity>(this, "main", 5F, this::mainPredicate);
-        main.setAnimationSpeed(1.1D);
-        data.addAnimationController(main);
-        AnimationController<DbeMobEntity> action = new AnimationController<DbeMobEntity>(
-            this, "action", 2F, this::actionPredicate);
-        action.setAnimationSpeed(1.0D);
-        // Blockbench 的 sound keyframe：直接播放动画里写的 DBC 音效 id。
-        action.registerSoundListener(event -> {
-            if (event != null && event.sound != null && !event.sound.isEmpty()) {
-                worldObj.playSoundAtEntity(this, event.sound, 0.7F, 1.0F);
-            }
-        });
-        // Timing belongs to the server, even with no clients tracking this entity.
-        data.addAnimationController(action);
+        if (playback == null) playback = new FighterPlayback(this);
+        playback.register(data);
     }
 
     @Override
@@ -1821,22 +2742,11 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
     /** Legacy compatibility: some tooling (and CNPC+) resolves the texture through this. */
     @Override
     public String getTexture() {
-        return ModVars.MOD_ID + ":textures/entity/" + currentTextureKey() + ".png";
+        return ModelAssets.resolveSkinPath(currentTextureKey());
     }
 
     public static List<MobProfile> allProfiles() {
-        return Collections.unmodifiableList(new ArrayList<MobProfile>(MobProfiles.byName().values()));
-    }
-
-    /** name -> profile, filled while registering entities. */
-    static final class MobProfiles {
-        private static final Map<String, MobProfile> MAP = new LinkedHashMap<String, MobProfile>();
-
-        static void put(MobProfile p) { MAP.put(p.registryName, p); }
-
-        static Map<String, MobProfile> byName() { return MAP; }
-
-        private MobProfiles() {}
+        return MobProfiles.snapshot();
     }
 
     // ---------------------------------------------------------------- 气功蓄力（客户端渲染手上聚气点用）
@@ -1860,11 +2770,11 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
 
     /** Server has reached the visible part of the current charge. */
     public boolean isChargeVisualActive() {
-        return visualBit(VISUAL_CHARGE);
+        return visualBit(EntitySync.CHARGE);
     }
 
     public void setChargeVisualActive(boolean active) {
-        setVisualBit(VISUAL_CHARGE, active);
+        setVisualBit(EntitySync.CHARGE, active);
     }
 
     private boolean visualBit(int flag) {
@@ -1883,7 +2793,7 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         if (s == null) {
             return 0F;
         }
-        int total = Math.max(1, s.castTicks);
+        int total = kaiokenWave() ? KaiokenAttack.CHARGE_TICKS : Math.max(1, s.castTicks);
         float left = castTimerTicks() - partialTicks;
         return Math.max(0F, Math.min(1F, 1F - left / total));
     }

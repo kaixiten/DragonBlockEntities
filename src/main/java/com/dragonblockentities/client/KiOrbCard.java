@@ -44,6 +44,10 @@ final class KiOrbCard {
     /** Palm charges and projectiles use a rotationally symmetric, opaque orb.
      * Only the surrounding light and edge antialiasing blend into the scene. */
     static void drawRound(float radius, KiPalette p, float charge) {
+        drawRound(radius,p,charge,null);
+    }
+
+    static void drawRound(float radius, KiPalette p, float charge, KiContraction pull) {
         if (radius <= .01F) return;
         float[] g = p.glow;
         KiLight.draw(0, 0, 0, radius * 2.8F, g[0], g[1], g[2], p.glowAlpha * (.64F + .28F * charge));
@@ -51,26 +55,28 @@ final class KiOrbCard {
         KiLight.faceCamera();
         GL11.glScalef(radius, radius, radius);
         GL11.glDepthMask(true);
-        roundBand(0, .54F, p, 0, 0, 1);
-        roundBand(.54F, .65F, p, 0, .12F, 1);
-        roundBand(.65F, .80F, p, .12F, .63F, 1);
-        roundBand(.80F, .94F, p, .63F, .95F, 1);
-        roundBand(.94F, 1, p, .95F, 1, 1);
+        roundBand(0, .54F, p, 0, 0, 1, pull);
+        roundBand(.54F, .65F, p, 0, .12F, 1, pull);
+        roundBand(.65F, .80F, p, .12F, .63F, 1, pull);
+        roundBand(.80F, .94F, p, .63F, .95F, 1, pull);
+        roundBand(.94F, 1, p, .95F, 1, 1, pull);
         GL11.glDepthMask(false);
-        roundBand(1, 1.035F, p, 1, 1, 0);
+        roundBand(1, 1.035F, p, 1, 1, 0, pull);
         GL11.glPopMatrix();
     }
 
-    private static void roundBand(float inner, float outer, KiPalette p, float tint0, float tint1, float alpha1) {
+    private static void roundBand(float inner, float outer, KiPalette p, float tint0, float tint1, float alpha1, KiContraction pull) {
         float[] c = p.core, r = p.rim;
         float r0 = lerp(c[0], r[0], tint0), g0 = lerp(c[1], r[1], tint0), b0 = lerp(c[2], r[2], tint0);
         float r1 = lerp(c[0], r[0], tint1), g1 = lerp(c[1], r[1], tint1), b1 = lerp(c[2], r[2], tint1);
         GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
         for (int i = 0; i <= SEGMENTS; i++) {
             GL11.glColor4f(r0, g0, b0, 1);
-            GL11.glVertex2f(COS[i] * inner, SIN[i] * inner);
+            if(pull==null) GL11.glVertex2f(COS[i] * inner, SIN[i] * inner);
+            else pull.emit(COS[i]*inner,SIN[i]*inner,0);
             GL11.glColor4f(r1, g1, b1, alpha1);
-            GL11.glVertex2f(COS[i] * outer, SIN[i] * outer);
+            if(pull==null) GL11.glVertex2f(COS[i] * outer, SIN[i] * outer);
+            else pull.emit(COS[i]*outer,SIN[i]*outer,0);
         }
         GL11.glEnd();
     }

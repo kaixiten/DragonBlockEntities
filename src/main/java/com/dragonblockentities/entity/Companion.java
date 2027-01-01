@@ -16,6 +16,7 @@ import net.minecraft.world.World;
 public final class Companion {
     private final DbeMobEntity mob;
     final CompanionRescue rescue;
+    public final PartyMember party;
     private UUID ownerId;
     private boolean waiting;
     private int nextCheck;
@@ -23,9 +24,11 @@ public final class Companion {
     Companion(DbeMobEntity mob) {
         this.mob = mob;
         rescue = new CompanionRescue(mob);
+        party = new PartyMember(mob);
     }
 
     public void bind(EntityPlayer player) {
+        mob.powers.clearBonus();
         ownerId = player.getUniqueID();
         mob.setCombatTeam("");
         mob.aggressive = false;
@@ -44,6 +47,8 @@ public final class Companion {
 
     boolean bound() { return ownerId != null; }
 
+    boolean berserk() { return bound() && RecruitTerms.berserk(mob.forms.key()); }
+
     EntityPlayer owner() {
         if (ownerId == null) return null;
         EntityPlayer player = mob.worldObj.func_152378_a(ownerId);
@@ -58,37 +63,68 @@ public final class Companion {
         if (!wait) rescue.observe(owner());
     }
 
-    boolean waiting() { return waiting; }
+    boolean waiting() { return waiting || party.downed(); }
+    boolean holdingPosition() { return waiting; }
+    UUID ownerId() { return ownerId; }
 
     void save(NBTTagCompound tag) {
         if (!bound()) return;
         tag.setLong("DbeOwnerMost", ownerId.getMostSignificantBits());
         tag.setLong("DbeOwnerLeast", ownerId.getLeastSignificantBits());
         tag.setBoolean("DbeWaiting", waiting);
+        party.save(tag);
     }
 
     void load(NBTTagCompound tag) {
         if (tag.hasKey("DbeOwnerMost") && tag.hasKey("DbeOwnerLeast")) {
             ownerId = new UUID(tag.getLong("DbeOwnerMost"), tag.getLong("DbeOwnerLeast"));
             waiting = tag.getBoolean("DbeWaiting");
+            party.load(tag);
             mob.aggressive = false;
         }
     }
 
     boolean hostile(EntityLivingBase other) {
         EntityPlayer leader = owner();
-        if (waiting || leader == null || other instanceof EntityPlayer || leader.isOnSameTeam(other)) return false;
+        if (waiting() || leader == null) return false;
+        if (berserk()) {
+            if (other instanceof EntityPlayer) return other == leader ||
+                net.minecraft.server.MinecraftServer.getServer().isPVPEnabled() && leader.canAttackPlayer((EntityPlayer)other);
+            if (other instanceof DbeMobEntity) {
+                DbeMobEntity target=(DbeMobEntity)other;
+                return target.combatTeam().isEmpty() && !target.getProfile().trainer
+                    && (target.companion.bound() || target.getProfile().aggressive);
+            }
+            return other instanceof IMob;
+        }
+        if (other instanceof EntityPlayer || leader.isOnSameTeam(other)) return false;
         if (other instanceof DbeMobEntity) {
             DbeMobEntity enemy = (DbeMobEntity) other;
+            if (enemy.companion.berserk() && enemy.companion.belongsTo(leader))
+                return !enemy.companion.waiting() && enemy.getAttackTarget()!=null;
             return !enemy.companion.bound() && enemy.combatTeam().isEmpty()
                 && enemy.getProfile().aggressive && !enemy.getProfile().trainer;
         }
-        return other instanceof IMob;
+        return other instanceof IMob || TitanBattle.isTitan(other);
     }
 
     private boolean eligible(EntityPlayer player, EntityLivingBase candidate) {
         return CombatRules.canAcquire(mob, candidate) && player.getDistanceSqToEntity(candidate) <= 24 * 24
             && mob.canEntityBeSeen(candidate);
+    }
+
+    private EntityLivingBase nearestThreat(EntityPlayer leader) {
+        EntityLivingBase best=null;
+        double nearest=18*18;
+        for(Object obj:mob.worldObj.getEntitiesWithinAABB(EntityLivingBase.class,mob.boundingBox.expand(18,18,18))) {
+            EntityLivingBase candidate=(EntityLivingBase)obj;
+            double distance=mob.getDistanceSqToEntity(candidate);
+            if(distance<nearest && eligible(leader,candidate)) {
+                best=candidate;
+                nearest=distance;
+            }
+        }
+        return best;
     }
 
     // Minecraft 1.7.10 calls the player's most recent victim "lastAttacker".
@@ -97,6 +133,7 @@ public final class Companion {
         if (mob.ticksExisted < nextCheck || mob.isActionLocked() || mob.skillExecutor().isBusy()
                 || mob.skillExecutor().isWaveActive()) return current;
         nextCheck = mob.ticksExisted + 6;
+        if (berserk()) return nearestThreat(leader);
         if (leader.ticksExisted - leader.func_142015_aE() <= 60 && eligible(leader, leader.getAITarget()))
             return leader.getAITarget();
         if (leader.ticksExisted - leader.getLastAttackerTime() <= 60 && eligible(leader, leader.getLastAttacker()))
@@ -123,10 +160,10 @@ public final class Companion {
         int cx = MathHelper.floor_double(player.posX), cy = MathHelper.floor_double(player.boundingBox.minY);
         int cz = MathHelper.floor_double(player.posZ);
         for (int dy : new int[]{0, 1, -1, 2, -2}) {
-            for (int i = 0; i < 8; i++) {
+            for (int i = -1; i < 8; i++) {
                 double angle = Math.toRadians(player.rotationYaw + 45 * i);
-                int x = cx + (int)Math.round(Math.sin(angle) * 2.5);
-                int z = cz - (int)Math.round(Math.cos(angle) * 2.5);
+                int x = i < 0 ? MathHelper.floor_double(party.x(player)) : cx + (int)Math.round(Math.sin(angle) * 2.5);
+                int z = i < 0 ? MathHelper.floor_double(party.z(player)) : cz - (int)Math.round(Math.cos(angle) * 2.5);
                 int y = cy + dy;
                 if (!world.blockExists(x, y, z) || !World.doesBlockHaveSolidTopSurface(world, x, y - 1, z)) continue;
                 AxisAlignedBB box = mob.boundingBox.getOffsetBoundingBox(x + .5 - mob.posX, y - mob.posY, z + .5 - mob.posZ);

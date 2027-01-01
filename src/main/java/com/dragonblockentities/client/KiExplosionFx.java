@@ -15,6 +15,9 @@ final class KiExplosionFx {
     private static final int RING_SEGMENTS = 48;
     private static final int FLASH_SEGMENTS = 32;
 
+    private static final float[] START = {.04f, .20f};
+    private static final float[] END = {.94f, .98f};
+
     private KiExplosionFx() {}
 
     static void draw(float maxRadius, float age, float duration, int innerRgb, int outerRgb,
@@ -30,7 +33,7 @@ final class KiExplosionFx {
         }
         float[] glow = saturated(rim);
         float grow = Math.min(1.0F, life / 0.42F);
-        float peak = 0.92F * maxRadius;
+        float peak = (maxRadius < 1 ? .73F : .92F) * maxRadius;
         float fireRadius;
         if (life < 0.42F) {
             fireRadius = peak * (0.35F + 0.65F * easeOutCubic(grow));
@@ -49,9 +52,8 @@ final class KiExplosionFx {
 
         // 2. Two expanding shock rings. A wide soft colour trail is followed by
         // the thin near-white front so the expanding shell reads sharply.
-        float[][] starts = {{0.04F, 0.94F}, {0.20F, 0.98F}};
-        for (int i = 0; i < starts.length; i++) {
-            float u = (life - starts[i][0]) / (starts[i][1] - starts[i][0]);
+        for (int i = 0; i < START.length; i++) {
+            float u = (life - START[i]) / (END[i] - START[i]);
             if (u < 0.0F || u >= 1.0F) continue;
             float alpha = 0.9F * (1.0F - u * u) * 0.85F;
             float start = 0.6F * maxRadius;
@@ -60,7 +62,7 @@ final class KiExplosionFx {
             float width = Math.max(0.14F, 0.10F * Math.min(maxRadius, 40.0F)) * (1.0F - 0.7F * u);
             GL11.glPushMatrix();
             // Slightly different planes keep both shock fronts legible at eye level.
-            GL11.glRotatef(i == 0 ? 8 : -13, 1, 0, 0);
+            GL11.glRotatef(i == 0 ? 8 : -13 - 20 * u, 1, 0, 0);
             drawRing(ringR, width, rim, alpha);
             GL11.glPopMatrix();
         }

@@ -32,7 +32,8 @@ public final class DbeSpiritMoteRenderer {
                 continue;
             }
             DbeMobEntity mob = (DbeMobEntity) obj;
-            GrabWake.draw(mob, vx, vy, vz, partial);
+            StompWave.draw(mob, vx, vy, vz, partial);
+            SpeedLines.draw(mob, vx, vy, vz, partial);
             if (!mob.isCasting() || mob.getCastingSkill() != 9) {
                 continue;
             }
@@ -67,7 +68,7 @@ public final class DbeSpiritMoteRenderer {
     }
 
     /** DBE style: particles start far away on fixed directions and fly into the orb. */
-    private static void renderSpiritStream(float age, float orbSize, float alphaScale, float surfaceRadius) {
+    static void renderSpiritStream(float age, float orbSize, float alphaScale, float surfaceRadius) {
         int count = SPIRIT_SOURCES.length;
         float distanceScale = Math.max(12.0F, orbSize * 2.0F);
         // Stop the inward flight at the outer shell instead of letting every

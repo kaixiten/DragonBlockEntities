@@ -3,6 +3,9 @@ package com.dragonblockentities.client;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.WeakHashMap;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.util.Vec3;
 import javax.vecmath.Matrix4f;
 import javax.vecmath.Vector3f;
 import javax.vecmath.Vector4f;
@@ -25,7 +28,10 @@ public final class DbeChargeRenderer {
 
     private DbeChargeRenderer() {}
 
-    static void beginModel() {
+    private static boolean hakai;
+
+    static void beginModel(boolean captureHakai) {
+        hakai = captureHakai;
         RIGHT.valid = LEFT.valid = false;
         RIGHT.score = LEFT.score = 0;
     }
@@ -52,7 +58,8 @@ public final class DbeChargeRenderer {
         if (mob == null || bone == null || bone.name == null || boneMatrix == null) {
             return;
         }
-        if (!mob.isChargingKi() && !"grab".equals(mob.getCurrentAction()) && !mob.carryingForDrive()) {
+        if (!hakai && !mob.isChargingKi() && !mob.kaiokenActive() && !mob.tossing() && !"grab".equals(mob.getCurrentAction())
+                && !mob.carryingForDrive() && !"ki_absorb".equals(mob.getCurrentAction())) {
             return;
         }
         Hand hand = handsFor(mob.currentModelKey());
@@ -81,11 +88,42 @@ public final class DbeChargeRenderer {
         return point;
     }
 
+    // Model and projectile can render in either order. Keep only an offset, never
+    // a reference back to the entity, and never reuse a stale pose after a cut.
+    private static final Map<EntityLivingBase, PalmPoint> INTAKES = new WeakHashMap<>();
+    private static final class PalmPoint {
+        final int tick;
+        final double x,y,z;
+        PalmPoint(EntityLivingBase body,double x,double y,double z) {
+            tick=body.ticksExisted;
+            this.x=x; this.y=y; this.z=z;
+        }
+    }
+    static void captureIntake(DbeMobEntity mob, float bodyYaw) {
+        Vector4f hand=palm(RIGHT,-.012f);
+        if (hand==null) return;
+        float[] sc=mob.currentScale();
+        double x=hand.x*sc[0], z=hand.z*(sc.length>=3 ? sc[2] : sc[0]);
+        double y=(hand.y-DbeGeoModel.modelMinY(BattleWear.model(mob))/16D)*(sc.length>=3 ? sc[1] : sc[0]);
+        double angle=Math.toRadians(180-bodyYaw), c=Math.cos(angle), s=Math.sin(angle);
+        INTAKES.put(mob,new PalmPoint(mob,x*c+z*s,y,z*c-x*s));
+    }
+    public static void transferIntake(DbeMobEntity mob, EntityLivingBase host, double sx,double sy,double sz,
+                                       double dx,double dy,double dz) {
+        PalmPoint p=INTAKES.get(mob);
+        if (p!=null && p.tick==mob.ticksExisted)
+            INTAKES.put(host,new PalmPoint(host,dx+p.x*sx,dy+p.y*sy,dz+p.z*sz));
+    }
+    static Vec3 intakeOffset(EntityLivingBase body) {
+        PalmPoint p=INTAKES.get(body);
+        return p==null || Math.abs(body.ticksExisted-p.tick)>1 ? null : Vec3.createVectorHelper(p.x,p.y,p.z);
+    }
+
     static void captureGrip(DbeMobEntity mob) {
-        Vector4f grip = palm(LEFT, -.07F);
+        Vector4f grip = palm(mob.tossing() ? RIGHT : LEFT, -.07F);
         if (grip == null) return;
-        // The wall drive pins the victim with the left palm. Only spin throws use both.
-        if (!mob.carryingForDrive()) {
+        // Only spin throws use the midpoint. The wall drive uses the left palm, giants the right.
+        if (!mob.tossing() && !mob.carryingForDrive()) {
             Vector4f right = palm(RIGHT, -.07F);
             if (right == null) return;
             grip.interpolate(right, .5F);
@@ -95,7 +133,29 @@ public final class DbeChargeRenderer {
                 -grip.z*(scale.length >= 3 ? scale[2] : scale[0]));
     }
 
+    static void renderHakai(DbeMobEntity mob, float partial, float bodyYaw) {
+        Vector4f hand = palm(RIGHT, .058F);
+        if (hand == null) return;
+        try (KiRenderState ignored = new KiRenderState()) {
+            GL11.glTranslatef(hand.x, hand.y, hand.z);
+            unrotate(mob, bodyYaw);
+            HakaiAsh.hand(mob.hakaiAge(partial));
+        }
+    }
+
     static void renderCharge(DbeMobEntity mob, float partial, float bodyYaw) {
+        if (mob.kaiokenActive() && !mob.kaiokenWave()) {
+            float age=KaiokenFx.age(mob,partial);
+            if (age<3 || age>23 || age>8 && age<15) return;
+            Vector4f fist=palm(age>=15 && age<19 ? LEFT : RIGHT,.025F);
+            if (fist==null) return;
+            try (KiRenderState ignored = new KiRenderState()) {
+                GL11.glTranslatef(fist.x,fist.y,fist.z);
+                unrotate(mob,bodyYaw);
+                KaiokenFx.fist();
+            }
+            return;
+        }
         Skill skill = mob.chargingKiSkill();
         if (skill == null || !mob.isChargeVisualActive() || mob.castTimerTicks() <= 0) return;
         float progress = mob.castProgress(partial);
@@ -160,6 +220,8 @@ public final class DbeChargeRenderer {
 
     private static int handScore(GeoBone bone, Hand hand) {
         String name = bone.name;
+        // The articulated palms sit one level below the bracers.
+        if (BrolyDetails.LEFT.equals(name) || BrolyDetails.RIGHT.equals(name)) return 3;
         String parent = bone.parent == null ? null : bone.parent.name;
         if (hand.right != null && (name.equals(hand.right) || (parent != null && parent.equals(hand.right)))) {
             return parent != null && parent.equals(hand.right) ? 2 : 1;
@@ -259,14 +321,12 @@ public final class DbeChargeRenderer {
             return cached;
         }
         Hand out = new Hand();
-        try {
-            RigData.RigEntry rig = RigData.get(modelKey);
-            if (rig != null) {
-                out.right = rig.armRight;
-                out.left = rig.armLeft;
-            }
-        } catch (Throwable ignored) {
-            // rigmap 读不到就靠名字启发式（handScore）
+        // RigData already logs a failed load once and returns null. The
+        // renderer can then fall back to the model's hand-name heuristic.
+        RigData.RigEntry rig = RigData.get(modelKey);
+        if (rig != null) {
+            out.right = rig.armRight;
+            out.left = rig.armLeft;
         }
         CACHE.put(modelKey, out);
         return out;

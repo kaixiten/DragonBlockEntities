@@ -106,16 +106,34 @@ final class KiWaveFx {
         float power = exit.power;
         float headScale = Math.max(.95F, Math.min(1.45F, head / (width * 3.1F)));
         float root = attached && !firstPerson ? exit.tailInset / width : 0;
+        // The head is drawn on a plane facing the eye. A depth-writing shaft
+        // extending to the collision point would punch through its far rim.
+        int end = last - 1;
+        while (end > last / 2 && path[last].distance - path[end].distance < width * 1.50F) end--;
+        float tip = width * power * headScale * (firstPerson ? .3F : 1);
+        float visibility = path[last].fade * (attached ? smooth(2.8F, 7, full) : 1);
+        float inset = Math.min(exit.headInset, 2.25F * tip * (float) Math.sqrt(Math.max(0, visibility)));
+        headLight.light(path[last], path[end], inset, eyeX, eyeY, eyeZ, tip * exit.endScale,
+            visibility, palette, age, true);
+        if (exit.merge >= 1) {
+            flare(headLight, true, palette, age);
+            return;
+        }
+        // Stop the solid surface inside the white part of the head. Keep the
+        // complete rounded end when the flare is hidden near the camera.
+        float cover = smooth(.05F, .45F, headLight.scale / tip);
+        float stop = inset / width * cover;
+        float capLength = Math.min(length * .45F, headScale * (2.45F - 1.35F * cover));
         for (int i = 0; i <= last; i++) {
             Point p = path[i];
             float u = (float) p.distance / width;
-            float toTip = Math.max(0, length - u);
+            float toTip = Math.max(0, length - u - stop);
             // Keep the width steady. Moving the entire cross section creates a train of beads.
             float join = attached && !firstPerson ? (1 - smooth(2, 7, u)) * open : 0;
             float nose = (1 - smooth(0, 4, toTip)) * open;
             float swell = 1.04F + .13F * join + .10F * nose * headScale;
             float profile = cap(Math.max(0, u - root) / Math.min(.90F, length * .34F))
-                * cap(toTip / Math.min(2.45F * headScale, length * .45F));
+                * cap(toTip / capLength);
             // A fading tail tapers geometrically. Never reveal background through
             // the energy or pass the owner's proximity fade into the material.
             float size = width * power * swell * profile * (float) Math.sqrt(p.fade);
@@ -127,9 +145,11 @@ final class KiWaveFx {
                 size = Math.min(size, .68F * clearance + .025F);
             }
             p.radius = size;
-            // Keep the entire cross section in the core colour until it clears the
-            // launch flare. Track the inset as the beam opens and contracts.
-            p.coreScale = root > 0 ? 1 - smooth(1.9F, 3.8F, (u - root) / power) : 0;
+            // Fade the moving bands into both white cores, including the
+            // raised highlights that sit closer to the eye than the shaft.
+            float launchWhite = root > 0 ? 1 - smooth(1.9F, 3.8F, (u - root) / power) : 0;
+            float headWhite = cover * (1 - smooth(1.25F, 2.65F, toTip / power / headScale));
+            p.coreScale = Math.max(launchWhite, headWhite);
             p.heat = join;
             p.capTint = nose;
             p.halo = p.fade * smooth(.015F, .44F, p.side);
@@ -141,24 +161,48 @@ final class KiWaveFx {
         }
         // Draw both halos behind the opaque surface. Adding light over only part
         // of the core leaves a visible disc where the launch flare meets the shaft.
-        int start = 1, end = last - 1;
+        int start = 1;
         while (start < last / 2 && path[start].distance < width * 2.55F) start++;
-        while (end > last / 2 && path[last].distance - path[end].distance < width * 1.50F) end--;
         float size = width * power;
-        float tip = size * headScale * (firstPerson ? .3F : 1);
-        float visibility = smooth(2.8F, 7, full);
-        // At point-blank range the hand hid the head. Expose it at detachment.
-        if (!attached) visibility = 1;
-        headLight.light(path[last], path[end], exit.headInset, eyeX, eyeY, eyeZ, tip * exit.endScale,
-            path[last].fade * visibility, palette, age, true);
-        if (exit.merge >= 1) {
-            flare(headLight, true, palette, age);
-            return;
-        }
         if (attached && !firstPerson) {
             launch.light(path[0], path[start], exit.tailInset, eyeX, eyeY, eyeZ, size,
                 path[0].fade, palette, age, false);
         }
+        shaft(path,last,palette,width,age,eyeX,eyeY,eyeZ,!firstPerson);
+
+        if (attached && !firstPerson) {
+            flare(launch, false, palette, age);
+            float glow = launch.alpha * (1 - smooth(2, 11, age));
+            KiSpill.draw(skill, palette, 1.16F * launch.scale, glow, age, false);
+        }
+        flare(headLight, true, palette, age);
+    }
+
+    /** Same solid material and moving highlights as the incoming wave. Only
+     * the cross-section and detached length change once a palm catches it. */
+    void absorb(Point[] path,int last,KiPalette palette,float width,float age,
+                double eyeX,double eyeY,double eyeZ) {
+        prepare(palette);
+        float total=(float)path[last].distance;
+        float zone=Math.min(total*.92F,1.9F+width*3.1F);
+        for(int i=0;i<=last;i++) {
+            Point p=path[i];
+            float back=(float)p.distance;
+            float pull=smooth(0,zone,total-back);
+            float tail=cap(back/Math.max(.001F,Math.min(width*1.3F,total*.14F)));
+            p.radius=width*tail*(.065F+.935F*pull);
+            p.heat=0;
+            p.capTint=0;
+            p.coreScale=1-pull;
+            p.halo=p.fade*smooth(.015F,.44F,p.side);
+        }
+        // Only the incoming shaft contracts. Separate flank strokes on a
+        // travelling wave would peel away from the shrinking surface.
+        shaft(path,last,palette,width,age,eyeX,eyeY,eyeZ,false);
+    }
+
+    private void shaft(Point[] path,int last,KiPalette palette,float width,float age,
+                       double eyeX,double eyeY,double eyeZ,boolean sideStrokes) {
         halo(path, last, palette);
         beginSolid();
         GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
@@ -177,15 +221,8 @@ final class KiWaveFx {
             }
         }
         GL11.glEnd();
-        if (!firstPerson) highlights(path, last, width, age, palette, eyeX, eyeY, eyeZ);
+        if (sideStrokes) highlights(path, last, width, age, palette, eyeX, eyeY, eyeZ);
         endSolid();
-
-        if (attached && !firstPerson) {
-            flare(launch, false, palette, age);
-            float glow = launch.alpha * (1 - smooth(2, 11, age));
-            KiSpill.draw(skill, palette, 1.16F * launch.scale, glow, age, false);
-        }
-        flare(headLight, true, palette, age);
     }
 
     // Long, asymmetric strokes on the two sides. Each samples the same path

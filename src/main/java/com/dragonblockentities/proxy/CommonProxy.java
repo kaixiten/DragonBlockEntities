@@ -13,12 +13,16 @@ import cpw.mods.fml.common.event.FMLServerStartingEvent;
 public class CommonProxy {
 
     public void preInit(FMLPreInitializationEvent event) {
+        com.dragonblockentities.entity.FighterForms.configure(event.getModConfigurationDirectory());
         EntityRoster.init();
         // 注意：沙盒预览实体(DbeTestEntity) **故意不注册**成 mod 实体。
         // 它只用于客户端预览；一旦注册，服务端生成它时会走 FML 的实体同步包
         // (FMLMessage$EntitySpawnMessage)，在 dev 环境会解码失败并把客户端踢出世界。
         // 预览统一走 spawnSandboxPreview()，客户端实现见 ClientProxy。
-        DbeEntities.register();
+        DbeEntities.register(mod());
+        com.dragonblockentities.entity.MeleePause.register();
+        com.dragonblockentities.entity.Clash.register();
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new com.dragonblockentities.entity.CombatActivity());
     }
 
     /**
@@ -31,7 +35,10 @@ public class CommonProxy {
     }
 
     public void init(FMLInitializationEvent event) {
+        com.dragonblockentities.entity.PartyEvents.install();
+        com.dragonblockentities.entity.ExecutionGuard.install();
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new com.dragonblockentities.entity.CompanionProtection());
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new com.dragonblockentities.entity.NpcFallProtection());
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new com.dragonblockentities.entity.ThrowControl());
     }
 

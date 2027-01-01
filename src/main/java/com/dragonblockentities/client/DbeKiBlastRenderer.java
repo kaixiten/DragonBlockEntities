@@ -15,18 +15,29 @@ public final class DbeKiBlastRenderer extends Render {
     @Override
     public void doRender(Entity entity, double x, double y, double z, float yaw, float partial) {
         DbeKiBlast blast = (DbeKiBlast) entity;
+        net.minecraft.util.Vec3 push = blast.pushPosition(partial);
+        if (push != null) {
+            x += push.xCoord - (blast.lastTickPosX + (blast.posX - blast.lastTickPosX) * partial);
+            y += push.yCoord - (blast.lastTickPosY + (blast.posY - blast.lastTickPosY) * partial);
+            z += push.zCoord - (blast.lastTickPosZ + (blast.posZ - blast.lastTickPosZ) * partial);
+        }
         float age = entity.ticksExisted + partial;
-        float radius = Math.max(.12F, blast.visualSize() * .60F);
+        float radius = blast.shellRadius(partial);
         try (KiRenderState ignored = new KiRenderState()) {
             GL11.glTranslated(x, y, z);
+            if (push != null) KiContactFx.draw(blast.contactAxis(), radius, age);
             if (blast.isSpirit()) {
-                KiSpiritBombFx.draw(blast.visualSize() * .88F, age, 1);
+                KiSpiritBombFx.draw(radius, age, 1);
                 return;
             }
             KiPalette colors = new KiPalette(blast.innerRgb(), blast.outerRgb(), true, 1, 1);
             if (blast.isDisc()) {
                 GL11.glRotatef(age * 28, 0, 1, 0);
                 KiDiscFx.draw(radius, .10F, colors, 1, age);
+                return;
+            }
+            if (push != null) {
+                KiOrbCard.drawRound(radius, colors, 0);
                 return;
             }
             KiOrbTrail trail = trails.computeIfAbsent(blast, key -> new KiOrbTrail());

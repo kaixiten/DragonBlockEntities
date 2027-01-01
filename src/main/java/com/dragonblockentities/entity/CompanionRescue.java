@@ -32,10 +32,17 @@ final class CompanionRescue {
         return CombatRules.canAcquire(mob, enemy) && player.getDistanceSqToEntity(enemy) <= 24 * 24;
     }
 
+    // RESCUE reserves the helper for melee. Hand an unreachable airborne
+    // attacker back to normal targeting, where ranged attacks are available.
+    private boolean reachable(EntityPlayer player, EntityLivingBase enemy) {
+        return valid(player, enemy) && (enemy.onGround || mob.hasFlightAbility()
+            || Math.abs(enemy.boundingBox.minY - mob.boundingBox.minY) <= DbeMobEntity.MELEE_ENTER_DISTANCE);
+    }
+
     // Sample even while stunned or casting. Vanilla also updates revenge on a fully
     // absorbed/cancelled hit, so require a real loss of health, absorption or DBC Body.
     void observe(EntityPlayer player) {
-        if (player == null || mob.companion.waiting() || DbeMobEntity.isProtectedPlayer(player)) {
+        if (player == null || mob.companion.berserk() || mob.companion.waiting() || DbeMobEntity.isProtectedPlayer(player)) {
             reset();
             return;
         }
@@ -50,13 +57,13 @@ final class CompanionRescue {
         health = hp;
         body = currentBody;
         observedHit = stamp;
-        if (threat != null && (now >= expires || !valid(player, threat))) {
+        if (threat != null && (now >= expires || !reachable(player, threat))) {
             threat = null;
             committed = false;
         }
-        if (previous != null && (now - lastHit > CHAIN || !valid(player, previous))) previous = null;
+        if (previous != null && (now - lastHit > CHAIN || !reachable(player, previous))) previous = null;
         EntityLivingBase attacker = player.getAITarget();
-        if (!hit || !valid(player, attacker)) return;
+        if (!hit || !reachable(player, attacker)) return;
         if (previous != null && threat == null && now >= readyAt) {
             // A ranged hit during a pile-up must not lure the helper away from the brawler.
             threat = player.getDistanceSqToEntity(previous) <= 9 && player.getDistanceSqToEntity(attacker) > 9
@@ -96,6 +103,8 @@ final class CompanionRescue {
         // point blank range can fill the screen with the helper's aura.
         int side = dx * (mob.posZ - threat.posZ) - dz * (mob.posX - threat.posX) < 0 ? -1 : 1;
         double y = threat.boundingBox.minY;
+        boolean grounded = !mob.hasFlightAbility();
+        if (grounded && Math.abs(y - mob.boundingBox.minY) > 1) return;
         for (int offset : new int[]{95, -95, 120, -120, 70, -70}) {
             double angle = bearing + Math.toRadians(side * offset);
             double x = threat.posX + Math.cos(angle) * 1.6, z = threat.posZ + Math.sin(angle) * 1.6;
@@ -105,7 +114,8 @@ final class CompanionRescue {
             if (player.boundingBox.expand(.4, .1, .4).intersectsWith(box)
                     || !world.checkNoEntityCollision(box, mob) || !world.getCollidingBoundingBoxes(mob, box).isEmpty()
                     || world.isAnyLiquid(box) || world.func_147470_e(box)) continue;
-            if (threat.onGround && world.getCollidingBoundingBoxes(mob, box.getOffsetBoundingBox(0, -.25, 0)).isEmpty()) continue;
+            if (grounded ? !mob.hasLandingSupport(box) : threat.onGround
+                    && world.getCollidingBoundingBoxes(mob, box.getOffsetBoundingBox(0, -.25, 0)).isEmpty()) continue;
             Vec3 eye = Vec3.createVectorHelper(x, y + mob.getEyeHeight(), z);
             Vec3 aim = Vec3.createVectorHelper(threat.posX, threat.posY + threat.getEyeHeight(), threat.posZ);
             if (world.rayTraceBlocks(eye, aim) != null) continue;
@@ -155,7 +165,7 @@ final class CompanionRescue {
             DbeMobEntity enemy = (DbeMobEntity) target;
             enemy.reaction.repelFrom(player);
             enemy.brain().interceptedBy(mob, player);
-            link(enemy, 0);
+            if (!mob.getProfile().role.ordinary()) link(enemy, 0);
         } else {
             double dx = target.posX - player.posX, dz = target.posZ - player.posZ;
             double scale = .85 / Math.max(.01, Math.hypot(dx, dz));

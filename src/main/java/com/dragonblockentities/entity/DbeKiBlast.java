@@ -32,6 +32,14 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
     private static final int DW_DISC = 24;
     /** 1 = Spirit Bomb projectile (360° homing, distinct render). */
     private static final int DW_SPIRIT = 25;
+    // Relative movement plus projectile prediction can leave the two sides a full step apart.
+    private static final int DW_PUSH_X = 26, DW_PUSH_Y = 27, DW_PUSH_Z = 28;
+    private static final int DW_CONTACT_TARGET = 29;
+    private static final int FREE = Integer.MIN_VALUE;
+    private Vec3 lastPush, currentPush;
+    private int fullSize;
+    private float previousShell, currentShell;
+    private int settleTicks;
 
     private int ownerId = -1;
     private int targetId = -1;
@@ -42,17 +50,99 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
     // Server-only. A full volley can have eight overlapping impact tails.
     private boolean barrage;
     void markBarrage() { barrage = true; }
-    /** 连发气功允许修正两次方向；普通弹幕仍只修正一次。 */
-    private static final int TURN_TICK = 3;
-    private static final int TURN_INTERVAL = 4;
-    private static final int TURN_WINDOW = 12;
-    private static final float MAX_TURN_PER_TICK = 3.5F;
-    private static final float MAX_TOTAL_BEND = 90.0F;
-    private int homingTurns = 1;
-    private int turnsLeft = 1;
-    private int nextTurnTick = TURN_TICK;
-    private int turnWindowTicks;
-    private float turnedDeg;
+    // Server only. A converted DBC player projectile can share the visual
+    // spirit flag without inheriting Goku's targeting or transformation rules.
+    private boolean gatheredSpirit;
+    void markGatheredSpirit() {
+        setSpirit(true);
+        gatheredSpirit = true;
+    }
+    boolean gatheredSpirit() { return gatheredSpirit; }
+    static boolean permits(Entity shot, EntityLivingBase target) {
+        return !(shot instanceof DbeKiBlast) || !((DbeKiBlast)shot).gatheredSpirit || SpiritBomb.allows(target);
+    }
+    private boolean heavy, held, released;
+    boolean available() { return !held && !released; }
+    float power() { return damage; }
+    void markHeavy() { heavy = true; }
+
+    // While pushing, Clash owns the centre. Do not home, consume lifetime, or deal damage.
+    void holdForClash() {
+        if (!held) fullSize = dataWatcher.getWatchableObjectInt(DW_SIZE);
+        held = true;
+        launchOrigin = null;
+        motionX = motionY = motionZ = 0;
+        velocityChanged = true;
+    }
+
+    // Reuse the visual-size watcher while collision and homing are suspended.
+    // Return the quantized radius so that the beam ends exactly on the drawn rim.
+    double setClashRadius(double radius) {
+        double scale = isSpirit() ? .88 : .60;
+        int size = MathHelper.clamp_int((int)Math.round(radius * 100 / scale), 10, fullSize);
+        dataWatcher.updateObject(DW_SIZE, size);
+        return size * scale / 100;
+    }
+
+    public float shellRadius(float partial) {
+        float size = currentShell == 0 ? visualSize() : previousShell + (currentShell - previousShell) * partial;
+        return isSpirit() ? size * .88F : Math.max(.12F, size * .60F);
+    }
+
+    void pushTo(double x, double y, double z) {
+        setPosition(x, y, z);
+        dataWatcher.updateObject(DW_PUSH_X, (int)Math.round(x * 64));
+        dataWatcher.updateObject(DW_PUSH_Y, (int)Math.round(y * 64));
+        dataWatcher.updateObject(DW_PUSH_Z, (int)Math.round(z * 64));
+    }
+
+    public boolean inClash() { return dataWatcher.getWatchableObjectInt(DW_PUSH_X) != FREE; }
+
+    void showContact(EntityLivingBase opponent) {
+        dataWatcher.updateObject(DW_CONTACT_TARGET, opponent.getEntityId());
+    }
+
+    public Vec3 contactAxis() {
+        int id = dataWatcher.getWatchableObjectInt(DW_CONTACT_TARGET);
+        if (id < 0 || !inClash()) return null;
+        Entity other = worldObj.getEntityByID(id);
+        Entity source = ownerLiving();
+        if (other == null || source == null) return null;
+        return Vec3.createVectorHelper(other.posX - source.posX,
+            other.boundingBox.minY - source.boundingBox.minY + .65 * (other.height - source.height),
+            other.posZ - source.posZ).normalize();
+    }
+
+    public Vec3 pushPosition(float partial) {
+        if (!inClash()) return null;
+        if (currentPush == null) return readPush();
+        return between(lastPush, currentPush, partial);
+    }
+
+    private static Vec3 between(Vec3 from, Vec3 to, double fraction) {
+        return from.addVector((to.xCoord - from.xCoord) * fraction, (to.yCoord - from.yCoord) * fraction,
+                (to.zCoord - from.zCoord) * fraction);
+    }
+
+    private Vec3 readPush() {
+        return Vec3.createVectorHelper(dataWatcher.getWatchableObjectInt(DW_PUSH_X) / 64D,
+            dataWatcher.getWatchableObjectInt(DW_PUSH_Y) / 64D, dataWatcher.getWatchableObjectInt(DW_PUSH_Z) / 64D);
+    }
+
+    void releaseFromClash(EntityLivingBase target) {
+        held = false;
+        released = true;
+        dataWatcher.updateObject(DW_SIZE, fullSize);
+        dataWatcher.updateObject(DW_PUSH_X, FREE);
+        targetId = target.getEntityId();
+        Vec3 aim = aimAt(target);
+        if (aim == null) { setDead(); return; }
+        motionX = aim.xCoord * speed;
+        motionY = aim.yCoord * speed;
+        motionZ = aim.zCoord * speed;
+        velocityChanged = true;
+    }
+    private KiGuidance guidance;
     private int maxLifetime = 200;
     private double maxDistance = 96.0D;
     private Vec3 launchOrigin;
@@ -73,6 +163,10 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
 
     @Override
     protected void entityInit() {
+        dataWatcher.addObject(DW_PUSH_X, FREE);
+        dataWatcher.addObject(DW_PUSH_Y, 0);
+        dataWatcher.addObject(DW_PUSH_Z, 0);
+        dataWatcher.addObject(DW_CONTACT_TARGET, -1);
         // 注意：直接继承 Entity 时不要调 super.entityInit()（Entity 里是抽象方法）
         this.dataWatcher.addObject(DW_SIZE, Integer.valueOf(90));       // 视觉大小 × 100
         this.dataWatcher.addObject(DW_OUTER, Integer.valueOf(0x4FC3FF)); // 外圈颜色
@@ -86,7 +180,7 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
     public void setup(EntityLivingBase owner, EntityLivingBase target, double x, double y, double z,
                       float size, int outerRgb, int innerRgb, float damage, float speed,
                       float knockback, boolean beam) {
-        setup(owner, target, x, y, z, size, outerRgb, innerRgb, damage, speed, knockback, beam, 1, 0.0F);
+        setup(owner, target, x, y, z, size, outerRgb, innerRgb, damage, speed, knockback, beam, KiGuidance.LIMIT, 0.0F);
     }
 
     public void setup(EntityLivingBase owner, EntityLivingBase target, double x, double y, double z,
@@ -98,12 +192,11 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
     void setup(EntityLivingBase owner, EntityLivingBase target, double x, double y, double z,
                float size, int outerRgb, int innerRgb, float damage, float speed, float knockback,
                boolean beam, int homingTurns, float spreadRadians, Vec3 aim) {
-        this.homingTurns = Math.max(0, Math.min(2, homingTurns));
-        this.turnsLeft = this.homingTurns;
-        this.nextTurnTick = TURN_TICK;
-        this.turnedDeg = 0.0F;
+        guidance = homingTurns > 0 ? new KiGuidance(homingTurns) : null;
         this.ownerId = owner == null ? -1 : owner.getEntityId();
-        this.targetId = target == null || aim != null ? -1 : target.getEntityId();
+        // A telegraphed initial aim is not the identity of the target. In
+        // particular a Spirit Bomb aimed during a cast must retain its lock.
+        this.targetId = target == null || aim != null && guidance == null ? -1 : target.getEntityId();
         if (owner != null) launchOrigin = Vec3.createVectorHelper(owner.posX, owner.posY + owner.height * .55, owner.posZ);
         this.setPosition(x, y, z);
         this.startX = x;
@@ -117,7 +210,7 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
         this.setSize100(size);
         this.setOuterRgb(outerRgb);
         this.setInnerRgb(innerRgb);
-        // 出膛时**只瞄一次**（对移动目标加一点提前量），之后不再修正方向
+        // Launch along the telegraphed direction. Subsequent bends are server-owned.
         if (target != null) {
             double dx = (aim == null ? target.posX + target.motionX * 5.0D : aim.xCoord) - posX;
             // 只取眼睛高度，不跟随目标 vertical motion，避免飞行时被预测到脚下。
@@ -200,86 +293,59 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
     public void onUpdate() {
         super.onUpdate();
         if (worldObj.isRemote) {
+            if (inClash()) {
+                Vec3 next = readPush();
+                lastPush = currentPush == null ? next : currentPush;
+                previousShell = currentShell == 0 ? visualSize() : currentShell;
+                // A descending Spirit Bomb can cross several blocks before the lock
+                // packet arrives. Ease the drawn centre and radius onto the live
+                // target together. Late trackers start directly at the contact.
+                if (settleTicks > 0) {
+                    float step = 1f / settleTicks--;
+                    currentPush = between(lastPush, next, step);
+                    currentShell = previousShell + (visualSize() - previousShell) * step;
+                } else {
+                    currentPush = next;
+                    currentShell = visualSize();
+                }
+                setPosition(next.xCoord, next.yCoord, next.zCoord);
+                return;
+            }
+            lastPush = currentPush = null;
             // 客户端：按同步来的速度外推（和原版箭一个套路），服务端的校正包会随时拉回来。
             // 只做位移，不做碰撞/伤害。
             setPosition(posX + motionX, posY + motionY, posZ + motionZ);
+            if (isSpirit()) {
+                lastPush = currentPush = Vec3.createVectorHelper(posX, posY, posZ);
+                settleTicks = 3;
+            }
+            if (isSpirit() || currentShell > 0) {
+                // Collision size is restored immediately on release. Ease the shell back out.
+                previousShell = currentShell == 0 ? visualSize() : currentShell;
+                currentShell = Math.min(visualSize(), previousShell * 1.15f);
+            }
             return;
         }
+        if (held) return;
         ticksInAir++;
 
-        if (isSpirit()) {
-            // CN: 元气弹 360° 持续追踪，每 tick 最多转 3°。 EN: Spirit Bomb: continuous 360° homing, max 3°/tick.
-            EntityLivingBase t = targetLiving();
-            if (t != null && t.isEntityAlive()) {
-                double dx = t.posX + t.motionX * 3.0D - posX;
-                double dy = (t.posY + t.getEyeHeight()) - posY;
-                double dz = t.posZ + t.motionZ * 3.0D - posZ;
-                double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
-                if (len > 1.0E-4D) {
-                    double cs = Math.sqrt(motionX * motionX + motionY * motionY + motionZ * motionZ);
-                    if (cs < 1.0E-5D) cs = speed;
-                    double cy = Math.toDegrees(Math.atan2(motionX, motionZ));
-                    double cp = Math.toDegrees(Math.asin(Math.max(-1.0D, Math.min(1.0D, motionY / cs))));
-                    double dyaw = Math.toDegrees(Math.atan2(dx, dz));
-                    double dpit = Math.toDegrees(Math.asin(Math.max(-1.0D, Math.min(1.0D, dy / len))));
-                    double ty = MathHelper.clamp_float((float) MathHelper.wrapAngleTo180_float((float) (dyaw - cy)), -3.0F, 3.0F);
-                    double tp = MathHelper.clamp_float((float) (dpit - cp), -2.0F, 2.0F);
-                    double yaw = Math.toRadians(cy + ty);
-                    double pitch = Math.toRadians(cp + tp);
-                    double cos = Math.cos(pitch);
-                    motionX = Math.sin(yaw) * cos * speed;
-                    motionY = Math.sin(pitch) * speed;
-                    motionZ = Math.cos(yaw) * cos * speed;
+        EntityLivingBase owner = ownerLiving();
+        if (owner == null || !owner.isEntityAlive()) { setDead(); return; }
+        EntityLivingBase target = targetLiving();
+        if (gatheredSpirit && targetId >= 0 && !permits(this, target)) { setDead(); return; }
+        if (target != null && (guidance != null || gatheredSpirit) && (!released || gatheredSpirit)) {
+            if (KiGuidance.valid(owner, target)) {
+                Vec3 heading = Vec3.createVectorHelper(motionX, motionY, motionZ).normalize();
+                Vec3 desired = KiGuidance.aim(Vec3.createVectorHelper(posX,posY,posZ), target, speed, gatheredSpirit ? null : heading);
+                Vec3 next = gatheredSpirit ? KiGuidance.toward(heading,desired,Math.toRadians(6))
+                        : guidance.steer(heading,desired);
+                if (next.squareDistanceTo(heading) > 1.e-10) {
+                    motionX = next.xCoord * speed;
+                    motionY = next.yCoord * speed;
+                    motionZ = next.zCoord * speed;
+                    velocityChanged = true;
                 }
-            }
-        } else {
-        // 连发最多拐两次弯，普通弹幕拐一次；每次修正后直线飞到下一次修正点。
-        // Two short homing windows, but steer gradually (like a fast car),
-        // not an instant snap at one tick.
-        if (turnsLeft > 0 && turnWindowTicks == 0 && ticksInAir >= nextTurnTick) {
-            turnsLeft--;
-            turnWindowTicks = TURN_WINDOW;
-            nextTurnTick = ticksInAir + TURN_WINDOW + 6;
-        }
-        if (turnWindowTicks > 0) {
-            turnWindowTicks--;
-            EntityLivingBase t = targetLiving();
-            if (t != null && t.isEntityAlive()) {
-                double dx = t.posX + t.motionX * 3.0D - posX;
-                double dy = (t.posY + t.getEyeHeight()) - posY;
-                double dz = t.posZ + t.motionZ * 3.0D - posZ;
-                double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
-                if (len > 1.0E-4D) {
-                    double cs = Math.sqrt(motionX * motionX + motionY * motionY + motionZ * motionZ);
-                    if (cs < 1.0E-5D) cs = speed;
-                    double cy = Math.toDegrees(Math.atan2(motionX, motionZ));
-                    double cp = Math.toDegrees(Math.asin(Math.max(-1.0D, Math.min(1.0D, motionY / cs))));
-                    double dyaw = Math.toDegrees(Math.atan2(dx, dz));
-                    double dpit = Math.toDegrees(Math.asin(Math.max(-1.0D, Math.min(1.0D, dy / len))));
-                    double ty = MathHelper.clamp_float((float) MathHelper.wrapAngleTo180_float((float) (dyaw - cy)),
-                        -MAX_TURN_PER_TICK, MAX_TURN_PER_TICK);
-                    double tp = MathHelper.clamp_float((float) (dpit - cp), -MAX_TURN_PER_TICK * 0.6F, MAX_TURN_PER_TICK * 0.6F);
-                    float remaining = MAX_TOTAL_BEND - turnedDeg;
-                    if (remaining <= 0.0F) {
-                        turnWindowTicks = 0;
-                        turnsLeft = 0;
-                    } else {
-                        float step = (float) (Math.abs(ty) + Math.abs(tp) * 0.5D);
-                        if (step > remaining) {
-                            ty *= remaining / step;
-                            tp *= remaining / step;
-                        }
-                        turnedDeg += (float) (Math.abs(ty) + Math.abs(tp) * 0.5D);
-                    }
-                    double yaw = Math.toRadians(cy + ty);
-                    double pitch = Math.toRadians(cp + tp);
-                    double cos = Math.cos(pitch);
-                    motionX = Math.sin(yaw) * cos * speed;
-                    motionY = Math.sin(pitch) * speed;
-                    motionZ = Math.cos(yaw) * cos * speed;
-                }
-            }
-        }
+            } else stopTracking();
         }
 
         if (ticksInAir > maxLifetime
@@ -290,27 +356,39 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
 
         Vec3 from = Vec3.createVectorHelper(posX, posY, posZ);
         Vec3 to = Vec3.createVectorHelper(posX + motionX, posY + motionY, posZ + motionZ);
-        EntityLivingBase owner = ownerLiving();
-        if (owner == null || !owner.isEntityAlive()) {
-            setDead();
-            return;
-        }
         double radius = isSpirit() ? Math.min(3.5, visualSize() * .70) : Math.min(.8, visualSize() * .55);
         // A raised hand or an overhead Spirit Bomb can be on the far side of cover.
         KiContact hit = launchOrigin == null ? null : KiContact.trace(this, owner, launchOrigin, from, .1);
         launchOrigin = null;
         if (hit == null) hit = KiContact.trace(this, owner, from, to, radius);
+        if (!released) {
+            Vec3 travel = Vec3.createVectorHelper(motionX, motionY, motionZ);
+            KiRival other = KiRival.first(this, owner, from, travel.normalize(), travel.lengthVector(), radius, hit);
+            if (other != null && Clash.tryBall(this, owner, damage, other)) return;
+            if (other != null && other.collide(this, damage, visualSize())) return;
+        }
         if (hit == null) {
+            KiAbsorption.warn(this,owner,to,Vec3.createVectorHelper(motionX,motionY,motionZ),radius);
             setPosition(to.xCoord, to.yCoord, to.zCoord);
             return;
         }
         setPosition(hit.point.xCoord, hit.point.yCoord, hit.point.zCoord);
-        if (hit.victim != null && hit.victim.attackEntityFrom(new EntityDamageSourceIndirect("mob", this, owner).setProjectile(), damage)
-                && !(hit.victim instanceof DbeMobEntity)) {
-            double speed = Math.max(.001, Math.sqrt(motionX * motionX + motionZ * motionZ));
-            hit.victim.addVelocity(motionX / speed * knockback, knockback * .35, motionZ / speed * knockback);
+        if (hit.victim != null) {
+            if (KiAbsorption.take(this,owner,hit.victim,Vec3.createVectorHelper(motionX,motionY,motionZ),
+                    damage,outerRgb(),visualSize(),false,isDisc())) return;
+            double before=KiImpulse.life(hit.victim);
+            Vec3 direction=KiImpulse.direction(this,owner,hit.victim);
+            TitanBattle.hit(hit.victim, new EntityDamageSourceIndirect("mob", this, owner).setProjectile(), damage);
+            if (KiImpulse.life(hit.victim)<before && knockback>0) {
+                boolean large=heavy || isSpirit() || released;
+                double speed=barrage || isDisc() ? Math.min(.24,knockback)
+                        : Math.min(1.45,Math.max(large?1.2:.72,knockback));
+                KiImpulse.apply(hit.victim,direction,speed,speed*.24,false);
+            }
         }
-        DbeKiImpact.spawn(worldObj, hit.point, Math.max(.55F, visualSize() * (isSpirit() ? 1.65F : 1.15F)), outerRgb());
+        DbeKiImpact.spawn(worldObj, hit.point, Math.max(.55F, visualSize() * (isSpirit() ? 1.65F : 1.15F)), outerRgb(),
+                isDisc() ? DbeKiImpact.CUT : barrage ? DbeKiImpact.VOLLEY
+                        : isSpirit() || heavy ? DbeKiImpact.NOVA : DbeKiImpact.KI);
         worldObj.playSoundAtEntity(this, "jinryuudragonbc:DBC3.force", barrage ? .08F : .8F, 1.05F + rand.nextFloat() * .15F);
         setDead();
     }
@@ -318,6 +396,10 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
     public EntityLivingBase ownerLiving() {
         Entity e = ownerId < 0 ? null : worldObj.getEntityByID(ownerId);
         return e instanceof EntityLivingBase ? (EntityLivingBase) e : null;
+    }
+
+    void stopTracking() {
+        targetId = -1;
     }
 
     public EntityLivingBase targetLiving() {

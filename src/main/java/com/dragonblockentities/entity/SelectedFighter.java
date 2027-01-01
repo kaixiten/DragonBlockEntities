@@ -31,7 +31,7 @@ public final class SelectedFighter extends DbeMobEntity implements IEntityAdditi
 
     private void bind(SelectedRoster.Look selected) {
         // A saved variant can now use a base rig. Its entity type stays registered as SelectedFighter.
-        if (selected==null || !selected.variant && !"broly".equals(selected.key) && !"piccolo".equals(selected.key))
+        if (selected==null || !selected.variant && !MobProfiles.byName().containsKey(selected.key))
             throw new IllegalArgumentException("Unknown DBE variant");
         look = selected;
         MobProfile p = getProfile();
@@ -45,7 +45,8 @@ public final class SelectedFighter extends DbeMobEntity implements IEntityAdditi
     }
 
     @Override public String getCommandSenderName() {
-        return look==null || hasCustomNameTag() ? super.getCommandSenderName() : look.label;
+        if (look==null || hasCustomNameTag()) return super.getCommandSenderName();
+        return worldObj!=null && worldObj.isRemote ? com.dragonblockentities.DbeText.look(currentModelKey()) : look.label;
     }
     @Override public void writeSpawnData(ByteBuf data) {
         ByteBufUtils.writeUTF8String(data,look==null ? "" : look.key);

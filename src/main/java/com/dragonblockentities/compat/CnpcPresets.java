@@ -1,5 +1,7 @@
 package com.dragonblockentities.compat;
 
+import com.dragonblockentities.model.ModelAssets;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -28,8 +30,8 @@ public final class CnpcPresets {
         Preset(MobProfile p) {
             this.registryName = p.registryName;
             this.geo = "dragonblockentities:geo/" + p.modelKey + ".geo.json";
-            this.animation = "dragonblockentities:animations/" + p.modelKey + ".animation.json";
-            this.texture = "dragonblockentities:textures/entity/" + p.textureKey + ".png";
+            this.animation = ModelAssets.packagedAnimation(p.modelKey).toString();
+            this.texture = ModelAssets.resolveSkinPath(p.textureKey);
         }
     }
 

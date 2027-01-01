@@ -1,6 +1,10 @@
 package com.dragonblockentities.compat;
 
+import com.dragonblockentities.lib.DbeLog;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.HashSet;
+import java.util.Set;
 
 import net.minecraft.entity.EntityLivingBase;
 
@@ -13,6 +17,7 @@ import net.minecraft.entity.EntityLivingBase;
  */
 public final class GeckoBridge {
 
+    private static final Set<String> WARNED = new HashSet<>();
     private static Object apiInstance;
     private static boolean resolved = false;
 
@@ -26,10 +31,19 @@ public final class GeckoBridge {
             Object available = c.getMethod("IsAvailable").invoke(null);
             if (Boolean.FALSE.equals(available)) return null;
             apiInstance = c.getMethod("Instance").invoke(null);
-        } catch (Throwable t) {
-            apiInstance = null;
+        } catch (ClassNotFoundException absent) {
+            return null; // optional add-on
+        } catch (ReflectiveOperationException | LinkageError | SecurityException | IllegalArgumentException ex) {
+            warnOnce("initialization", ex);
         }
         return apiInstance;
+    }
+
+    private static synchronized void warnOnce(String operation, Throwable cause) {
+        if (cause instanceof InvocationTargetException && cause.getCause() != null) cause = cause.getCause();
+        if (cause instanceof VirtualMachineError) throw (VirtualMachineError)cause;
+        if (cause instanceof ThreadDeath) throw (ThreadDeath)cause;
+        if (WARNED.add(operation)) DbeLog.warn("Optional npcgecko " + operation + " failed", cause);
     }
 
     public static boolean isAvailable() {
@@ -49,8 +63,9 @@ public final class GeckoBridge {
                 m.invoke(api, npc, value);
                 return;
             }
-        } catch (Throwable t) {
-            System.err.println("[dragonblockentities] npcgecko call " + method + " failed: " + t);
+            warnOnce(method, new NoSuchMethodException(method + "(npc, String)"));
+        } catch (ReflectiveOperationException | LinkageError | SecurityException | IllegalArgumentException ex) {
+            warnOnce(method, ex);
         }
     }
 

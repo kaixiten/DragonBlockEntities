@@ -17,14 +17,14 @@ final class GodAura {
     private GodAura() {}
 
     // Called in the upright, scaled aura frame before the opaque model pass.
-    static void draw(DbeMobEntity mob, float time, float power) {
+    static void draw(DbeMobEntity mob, float time, float power, boolean ground) {
         float strength = Math.min(1, power);
         Tessellator t = Tessellator.instance;
-        if (mob.onGround) {
+        if (ground) {
             GL11.glDisable(GL11.GL_TEXTURE_2D);
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
             t.startDrawing(GL11.GL_TRIANGLE_FAN);
-            t.setColorRGBA_I(0xFFBD74, (int)(strength*235));
+            t.setColorRGBA_I(0xFF7442, (int)(strength*106));
             t.addVertex(0,.018,0);
             t.setColorRGBA_I(0xFF0D4A, 0);
             for (int i=0;i<=40;i++) {
@@ -35,7 +35,6 @@ final class GodAura {
             groundRim(t,time,strength);
         }
         GL11.glEnable(GL11.GL_TEXTURE_2D);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
 
         // Bank the mantle towards steep cameras around its centre. Keep the
         // base planted in normal views and the upper plume visible from above.
@@ -47,6 +46,8 @@ final class GodAura {
         float clock = time + (mob.getEntityId() & 63);
         if (GodAuraShader.begin(clock, strength, mob.gatheringKi())) {
             try {
+                // The shader folds the additive underglow into premultiplied RGB.
+                GL11.glBlendFunc(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
                 plume(t);
             } finally {
                 GodAuraShader.end();
@@ -59,30 +60,35 @@ final class GodAura {
         double frame = clock*1.2;
         int age = (int)frame;
         double fraction = frame-age;
-        t.startDrawingQuads();
-        // A staggered, wider layer catches detached curls beyond the main body.
-        fire(t, age+13, 2.82, 3.14, .39, .50*strength);
-        fire(t, age, 2.58, 3.29, .08, strength);
-        fire(t, age+1, 2.58, 3.29, .08, fraction*strength);
-        t.draw();
+        // Match the shader's layer order. Both expanded copies light the
+        // background before the translucent red mantle goes over them.
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
         t.startDrawingQuads();
-        fire(t, age+3, 2.82, 3.54, .06, strength*.115);
+        fire(t, age+13, 2.82, 3.14, .39, .19*strength);
+        fire(t, age+3, 2.82, 3.54, .06, .16*strength);
+        t.draw();
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        t.startDrawingQuads();
+        // The next frame covers part of the first. Compensate for the mean
+        // core opacity so overlapping frames don't flash brighter mid-blend.
+        double next = fraction*strength;
+        fire(t, age, 2.58, 3.29, .08, (strength-next)/(1-.63*next));
+        fire(t, age+1, 2.58, 3.29, .08, next);
         t.draw();
     }
 
     // Small spill from the surrounding fire onto the skin. Keep the face
     // readable, respect terrain depth and never draw over another entity pass.
-    static void reflectedLight(DbeMobEntity mob, float yaw, float partial) {
-        float power = 1 - mob.rushGlow(partial);
+    static void reflectedLight(DbeMobEntity mob, float yaw, float partial, float weight) {
+        float power = weight * (1 - mob.rushGlow(partial));
         if (power <= .01f) return;
         try (KiRenderState ignored = new KiRenderState()) {
             GL11.glRotatef(yaw - 180 - RenderManager.instance.playerViewY,0,1,0);
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
             float light = power*(.92f+.08f*(float)Math.sin((mob.ticksExisted+partial)*.45));
             for (int side=-1;side<=1;side+=2) {
-                glow(.53*side,1.67,.73,.82,0xFF9138,(int)(light*75));
-                glow(.46*side,.29,.61,.63,0xFFBB5E,(int)(light*82));
+                glow(.53*side,1.67,.73,.82,0xFF7938,(int)(light*42));
+                glow(.46*side,.29,.61,.63,0xFF9146,(int)(light*46));
             }
         }
     }
@@ -122,7 +128,7 @@ final class GodAura {
                 double pulse=Math.sin(a*7-time*.38)+.6*Math.sin(a*11+time*.27);
                 double r=.90+.027*pulse+.023*Math.cos(a*4-time*.19);
                 double edge=r+side*(side>0 ? .14 : .08);
-                t.setColorRGBA_I(0xFFA32F,(int)(strength*Math.max(0,34+38*pulse)));
+                t.setColorRGBA_I(0xFF842F,(int)(strength*Math.max(0,18+20*pulse)));
                 t.addVertex(x*r,.025,z*r);
                 t.setColorRGBA_I(0xFF4112,0);
                 t.addVertex(x*edge,.025,z*edge);

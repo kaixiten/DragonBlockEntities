@@ -2,7 +2,9 @@ package com.dragonblockentities.client;
 
 import com.dragonblockentities.entity.DbeMobEntity;
 import com.dragonblockentities.entity.SelectedRoster;
+import com.dragonblockentities.entity.MeleeBank;
 import com.dragonblockentities.lib.ModVars;
+import com.dragonblockentities.model.ModelAssets;
 import com.dragonblockentities.internal.gecko.core.IAnimatable;
 import com.dragonblockentities.internal.gecko.core.builder.Animation;
 import com.dragonblockentities.internal.gecko.file.AnimationFile;
@@ -25,70 +27,68 @@ public class DbeGeoModel<T extends DbeMobEntity> extends AnimatedTickingGeoModel
 
     @Override
     public ResourceLocation getModelLocation(T entity) {
-        return com.dragonblockentities.model.ModelAssets.geoLocation(entity.currentModelKey());
+        return ModelAssets.geoLocation(BattleWear.model(entity));
     }
 
     @Override
     public ResourceLocation getTextureLocation(T entity) {
-        return com.dragonblockentities.model.ModelAssets.skin(entity.currentTextureKey());
+        return ModelAssets.skin(BattleWear.skin(entity));
     }
 
     @Override
     public ResourceLocation getAnimationFileLocation(T entity) {
-        return com.dragonblockentities.model.ModelAssets.animationLocation(entity.currentModelKey());
+        return ModelAssets.animationLocation(BattleWear.model(entity));
     }
 
-    // Choose by fighter, never by shared geometry. Keep the wire action and the
-    // animation name unchanged so hit windows and same-move restarts still match.
-    private static final ResourceLocation HEAVY = melee("heavy"), BURST = melee("burst"),
-        KICKS = melee("kicks"), COUNTER = melee("counter"), MACHINE = melee("machine"),
-        PRESS = melee("press"), TITAN = melee("titan"), APE = melee("ape"), REACH = melee("reach");
+    // Ask an override for its named clip before adapting the original public banks.
+    // Only authored banks go to the cache. A missing optional file would cause repeated IO
+    // on every actor during combat.
+    private static final java.util.Map<MeleeBank, ResourceLocation> MELEE =
+        new java.util.EnumMap<>(MeleeBank.class);
 
-    private static ResourceLocation melee(String style) {
-        return new ResourceLocation(ModVars.MOD_ID, "animations/melee_" + style + ".animation.json");
-    }
-
-    private static ResourceLocation moves(SelectedRoster.Look look) {
-        if (look == null) return null;
-        if ("bardock_xv".equals(look.key) || "bardock_xv_ssj".equals(look.key)) return BURST;
-        String name = look.label;
-        // Semantic overrides precede height. Broly (Wrathful) remains humanoid.
-        if (name.contains("巨猿") && !name.contains("巨猿之力")) return APE;
-        if (name.startsWith("比阿拉") || name.contains("马盖塔") || name.startsWith("莫斯可")
-                || name.startsWith("纳里拉马")) return PRESS;
-        if (name.contains("机器人") || name.contains("机甲") || name.startsWith("独眼卫兵")
-                || name.startsWith("阿诺中尉") || name.startsWith("威洛博士")) return MACHINE;
-        if (name.contains("巨大化") && (name.startsWith("比克") || name.startsWith("史拉格")
-                || name.contains("那美克"))) return REACH;
-        if (name.startsWith("阿尼拉扎") || name.startsWith("希尔德刚") || name.startsWith("沙鲁 MAX")
-                || name.contains("巨大化") || look.height >= 3.5F) return TITAN;
-        if (name.contains("布罗利") || name.startsWith("吉连")
-                || name.startsWith("那巴") || name.startsWith("托破") || name.startsWith("人造人16号")
-                || name.startsWith("利库姆")) return HEAVY;
-        if (name.contains("悟饭") || name.startsWith("蒂斯破") || name.startsWith("巴特（")) return BURST;
-        if (name.startsWith("悟空（") || name.startsWith("孙悟空")) return null;
-        switch (look.fightingStyle) {
-            case ASSAULT: case DISC: case BLAST: return KICKS;
-            case PRODIGY: case SWORDSMAN: return BURST;
-            case DESTROYER: case CONTROL: case EMPEROR: case PRECISION: case TRI_BEAM: return COUNTER;
-            case BRAWLER: return look.height >= 2.25F ? HEAVY : null;
-            default: return null;
+    static {
+        for (MeleeBank bank : MeleeBank.values()) {
+            String style = AppearanceClips.bank(bank);
+            if (style != null)
+                MELEE.put(bank, new ResourceLocation(ModVars.MOD_ID, "animations/melee_" + style + ".animation.json"));
         }
     }
 
     @Override
+    @SuppressWarnings("unchecked")
     public Animation getAnimation(String name, IAnimatable owner) {
-        if (owner instanceof DbeMobEntity) {
-            String key = ((DbeMobEntity) owner).currentModelKey();
-            ResourceLocation location = moves(SelectedRoster.get(key));
-            if (location != null && !"custom".equals(com.dragonblockentities.model.ModelAssets
-                    .animationLocation(key).getResourceDomain())) {
-                AnimationFile bank = GeckoLibCache.getInstance().animation(location);
-                Animation clip = bank == null ? null : bank.getAnimation(name);
-                if (clip != null) return clip;
+        if (!(owner instanceof DbeMobEntity) || name == null) return super.getAnimation(name, owner);
+        DbeMobEntity mob = (DbeMobEntity)owner;
+        String key = mob.currentModelKey();
+        ResourceLocation base = getAnimationFileLocation((T)mob);
+        AnimationFile model = GeckoLibCache.getInstance().animation(base);
+        if (model == null) return null;
+        String linked = mob.linkedMeleeClip(name);
+        if (linked != null) {
+            Animation segment = model.getAnimation(linked);
+            if (segment != null) return segment;
+        }
+        Animation direct = model.getAnimation(name);
+        boolean custom = "custom".equals(base.getResourceDomain());
+        if (direct != null && custom) return direct;
+        SelectedRoster.Look look = SelectedRoster.get(key);
+        ResourceLocation style = custom || look == null ? null : MELEE.get(look.meleeBank.forSet(mob.basicMeleeSet()));
+        String alias = AppearanceClips.resolve(name, mob.flyingPose());
+        if (style != null && (linked != null || AppearanceClips.isMelee(name) || AppearanceClips.isMelee(alias))) {
+            AnimationFile bank = GeckoLibCache.getInstance().animation(style);
+            if (bank != null) {
+                Animation segment = MeleeSegments.get(bank, name, linked);
+                if (segment != null) return segment;
+                Animation move = bank.getAnimation(name);
+                if (move == null && direct == null) move = bank.getAnimation(alias);
+                if (move != null) return move;
             }
         }
-        return super.getAnimation(name, owner);
+        if (!custom) {
+            Animation segment = MeleeSegments.get(model, name, linked);
+            if (segment != null) return segment;
+        }
+        return direct != null ? direct : model.getAnimation(alias);
     }
 
     private void tilt(String name, float slope) {
@@ -97,12 +97,21 @@ public class DbeGeoModel<T extends DbeMobEntity> extends AnimatedTickingGeoModel
         if (bone != null) bone.setRotationX(bone.getRotationX() + slope);
     }
 
+    private void settleLeg(String name, float amount) {
+        if (name == null) return;
+        IBone leg = getAnimationProcessor().getBone(name);
+        if (leg != null) {
+            leg.setRotationX(leg.getRotationX() * amount);
+            leg.setRotationZ(leg.getRotationZ() * .55f);
+        }
+    }
+
     @Override
     public void setLivingAnimations(T entity, Integer uniqueID, @SuppressWarnings("rawtypes") AnimationEvent event) {
         super.setLivingAnimations(entity, uniqueID, event);
         if (event == null) return;
 
-        RigData.RigEntry rig = RigData.get(entity.currentModelKey());
+        RigData.RigEntry rig = RigData.get(BattleWear.model(entity));
         if (rig == null || rig.head == null) return;
 
         @SuppressWarnings("unchecked")
@@ -112,24 +121,58 @@ public class DbeGeoModel<T extends DbeMobEntity> extends AnimatedTickingGeoModel
 
         IBone head = getAnimationProcessor().getBone(rig.head);
         String action = entity.isActionLocked() ? entity.getCurrentAction() : null;
-        if (entity.flyingPose() && (entity.chaseFlight() || entity.preparingFlyingPunch() || "dash_front".equals(action))) {
+        if (action != null && action.startsWith("ki_press_")) {
+            if (!"ki_press_throw".equals(action)) {
+                // Only the actual struggle moves the held pose. The palm stays
+                // aimed down the shot while pressure shifts the centre of mass.
+                boolean single = action.startsWith("ki_press_single");
+                float load = entity.pressLoad();
+                float lean = load * (load > 0 ? 7 : 4);
+                float aim = -entity.pressPitch();
+                float rad = (float)Math.PI / 180;
+                tilt("waist", lean * rad);
+                tilt(rig.head, (aim * .68f - lean) * rad);
+                float shoulder = (aim - lean) * rad;
+                if (entity.holdingForHakai()) {
+                    // Keep a planted stance instead of the raised knee of a beam struggle.
+                    settleLeg(rig.legLeft, .20f);
+                    settleLeg(rig.legRight, .28f);
+                    settleLeg("left_knee", .20f);
+                    settleLeg("right_knee", .28f);
+                    if (head != null) head.setRotationY(head.getRotationY() - 15 * rad);
+                    // Curl the forearm during the lift. Counter-rotate at the shoulder
+                    // to keep the hand at the collar on rigs with an elbow joint.
+                    IBone elbow = getAnimationProcessor().getBone("right_forearm");
+                    if (elbow != null) {
+                        float bend = (12 + 65 * (float)entity.hakaiLift((float)event.getPartialTick())) * rad;
+                        shoulder -= .65f * bend;
+                        elbow.setRotationX(elbow.getRotationX() + bend);
+                    }
+                }
+                if (!single) tilt(rig.armLeft, shoulder);
+                tilt(rig.armRight, shoulder);
+            }
+            return;
+        }
+        if (action != null && action.startsWith("exchange_")) return;
+        if (entity.flyingPose() && (entity.steadyGlide() || entity.preparingFlyingPunch() || "dash_front".equals(action))) {
             // Waist and legs rotate around separate hip pivots on the DBE rig.
-            float slope = entity.flightSlope();
+            float slope = entity.flightSlope((float)event.getPartialTick());
             tilt("waist", slope);
             tilt(rig.legRight, slope);
             tilt(rig.legLeft, slope);
             return;
         }
         // These full-body clips own the gaze and legs while changing direction.
-        if (entity.holdingPunchPose() || entity.performingPair() || "guard".equals(action) || "guard_hit".equals(action)
+        if ("time_skip".equals(action) || entity.holdingPunchPose() || entity.performingPair() || "hammer_throw".equals(action) || "hammer_catch".equals(action) || "guard".equals(action) || "guard_hit".equals(action)
                 || "air_slip_up".equals(action) || "air_slip_down".equals(action)
                 || "air_recover".equals(action) || "hit_floor".equals(action)
                 || "lift_dash".equals(action) || "air_hammer".equals(action)
-                || "grab".equals(action) || "grabbed".equals(action) || action != null && action.startsWith("broly_")
+                || "grab".equals(action) || "grabbed".equals(action) || action != null && (action.startsWith("broly_") || action.startsWith("giant_") || action.startsWith("kaioken_"))
                 || "low_sweep".equals(action) || "ki_snap".equals(action)
                 || "burst_hook".equals(action) || "flight_punch".equals(action) || "flank_dash".equals(action) || "flank_punch".equals(action)
                 || "angle_step".equals(action) || "air_knee".equals(action) || "drive_punch".equals(action)
-                || "cross_punch".equals(action) || "body_hook".equals(action) || "turn_kick".equals(action)) return;
+                || "cross_punch".equals(action) || "body_hook".equals(action) || "turn_kick".equals(action) || "vanish_kick".equals(action)) return;
         // DMZ casts turn the head against the winding torso. Preserve that
         // authored counter-rotation while still following the target's gaze.
         if (head != null) {

@@ -9,15 +9,17 @@ import org.lwjgl.opengl.GL11;
 /** A small shared set of fracture masks. The undamaged material shows through each plate. */
 final class FracturePattern {
     private static final int SIZE = 256, SPOKES = 9;
-    private static final ResourceLocation[] MASKS = new ResourceLocation[4];
+    private static final ResourceLocation[] MASKS = new ResourceLocation[8];
 
     private FracturePattern() {}
 
-    static void bind(int id) {
-        int index = id & 3;
+    static void bind(int id, boolean rock) {
+        int index = (id & 3) + (rock ? 4 : 0);
         if (MASKS[index] == null) {
             DynamicTexture texture = new DynamicTexture(SIZE, SIZE);
-            generate(texture.getTextureData(), new Random(71311L + index * 331L));
+            Random random = new Random(71311L + index * 331L);
+            if (rock) plate(texture.getTextureData(), random);
+            else generate(texture.getTextureData(), random);
             texture.updateDynamicTexture();
             MASKS[index] = Minecraft.getMinecraft().getTextureManager()
                     .getDynamicTextureLocation("dbe_fracture", texture);
@@ -26,6 +28,40 @@ final class FracturePattern {
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
         } else {
             Minecraft.getMinecraft().getTextureManager().bindTexture(MASKS[index]);
+        }
+    }
+
+    // A recessed disc seen from below. The broken upper edge casts a wider
+    // shadow than the lower edge. Keep the seams narrow at mountain scale.
+    private static void plate(int[] pixels, Random random) {
+        double phase = random.nextDouble() * Math.PI;
+        for (int y=0; y<SIZE; y++) for (int x=0; x<SIZE; x++) {
+            double u=x-128, v=y-128, angle=Math.atan2(v,u);
+            double r=Math.sqrt(u*u+v*v) + 1.5*Math.sin(angle*11+phase) + .8*Math.sin(angle*23);
+            double rim=111 + 7*Math.sin(angle) + 3*Math.cos(angle+phase);
+            if (r>rim+1) continue;
+            int color = 0x64435273;
+            if (r>rim-1) color = v>0 ? 0x91252a3a : 0x96a7aabb;
+            else if (r>99) color = v>0 ? 0xf6080912 : 0xdc18151b;
+            else if (r>97) color = 0xcd161222;
+            pixels[y*SIZE+x]=color;
+        }
+        double[] xs=new double[SPOKES], ys=new double[SPOKES];
+        for (int i=0; i<SPOKES; i++) {
+            double a=phase+(i+random.nextDouble()*.5)*Math.PI*2/SPOKES;
+            double x=128, y=128;
+            for (int j=0; j<4; j++) {
+                double r=j==3 ? 100 : 19+25*j+random.nextDouble()*14;
+                double bend=a+(random.nextDouble()-.5)*.33;
+                double u=128+r*Math.cos(bend), v=128+r*Math.sin(bend);
+                seam(pixels,x,y,u,v,j==0 ? 1.65 : .56,.35);
+                if (j==i%2+1) { xs[i]=u; ys[i]=v; }
+                x=u; y=v;
+            }
+        }
+        for (int i=0; i<SPOKES; i++) {
+            int n=(i+1)%SPOKES;
+            link(pixels,xs[i],ys[i],xs[n],ys[n],.31,random);
         }
     }
 

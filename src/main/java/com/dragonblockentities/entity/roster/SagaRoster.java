@@ -86,7 +86,7 @@ public final class SagaRoster {
         static final MobProfile PROFILE = FightingStyle.DISC.equip(
             MobProfile.of("krillin", "krillin").size(.52F, 1.5F).scale(.8F)
                 .stats(2600, 140, 3).experience(80).alignment(100).aggressive(true).teleport(true)
-                .attacks(new byte[]{3, 5, 1}, new byte[]{7, 7, 7}).aura(0xFFD65A),
+                .attacks(new byte[]{3, 5, 1}, new byte[]{7, 7, 7}).aura(0xFFFFFF),
             7, 2).build();
         public Krillin(World world) { super(world); }
         @Override public MobProfile getProfile() { return PROFILE; }
@@ -96,7 +96,7 @@ public final class SagaRoster {
         static final MobProfile PROFILE = FightingStyle.TRI_BEAM.equip(
             MobProfile.of("tien", "tien").size(.65F, 1.95F).scale(1F)
                 .stats(2900, 155, 3).experience(80).alignment(100).aggressive(true).teleport(true)
-                .attacks(new byte[]{3, 5, 1}, new byte[]{7, 7, 7}).aura(0xFFF19B),
+                .attacks(new byte[]{3, 5, 1}, new byte[]{7, 7, 7}).aura(0xFFFFFF),
             7, 31).build();
         public Tien(World world) { super(world); }
         @Override public MobProfile getProfile() { return PROFILE; }
@@ -106,7 +106,7 @@ public final class SagaRoster {
         static final MobProfile PROFILE = FightingStyle.WAVE.equip(
             MobProfile.of("yamcha", "yamcha").size(.6F, 1.85F).scale(1F)
                 .stats(2300, 120, 3).experience(80).alignment(100).aggressive(true).teleport(true)
-                .attacks(new byte[]{3, 5, 1}, new byte[]{7, 7, 7}).aura(0xF8F2D3),
+                .attacks(new byte[]{3, 5, 1}, new byte[]{7, 7, 7}).aura(0xFFFFFF),
             7, 5).build();
         public Yamcha(World world) { super(world); }
         @Override public MobProfile getProfile() { return PROFILE; }
@@ -126,7 +126,7 @@ public final class SagaRoster {
         static final MobProfile PROFILE = FightingStyle.SWORDSMAN.equip(
             MobProfile.of("trunks", "trunks").size(.6F, 1.8F).scale(1F)
                 .stats(4200, 210, 3).experience(80).alignment(100).aggressive(true).teleport(true)
-                .attacks(new byte[]{3, 5, 1}, new byte[]{2, 2, 2}).aura(0xDDEAFF),
+                .attacks(new byte[]{3, 5, 1}, new byte[]{2, 2, 2}).aura(0xFFFFFF),
             2, 21).build();
         public Trunks(World world) { super(world); }
         @Override public MobProfile getProfile() { return PROFILE; }
@@ -206,9 +206,9 @@ public final class SagaRoster {
         static final MobProfile PROFILE = FightingStyle.WAVE.equip(
             MobProfile.of("gt_goku_ssj4", "gt_goku_ssj4").size(.64F, 1.9F).scale(1F)
                 .stats(9600, 480, 3).experience(80).alignment(100).aggressive(true).teleport(true)
-                .attacks(new byte[]{3, 5, 1}, new byte[]{4, 4, 4}).aura(0xFF6134),
+                .attacks(new byte[]{3, 5, 1}, new byte[]{4, 4, 4}).aura(0xFFFFFF),
             4, 3).build();
-        public GtGokuSsj4(World world) { super(world); }
+        public GtGokuSsj4(World world) { super(world); setAuraStyle(AuraStyle.SUPER_SAIYAN); }
         @Override public MobProfile getProfile() { return PROFILE; }
     }
 
@@ -216,9 +216,9 @@ public final class SagaRoster {
         static final MobProfile PROFILE = FightingStyle.ASSAULT.equip(
             MobProfile.of("gt_vegeta_ssj4", "gt_vegeta_ssj4").size(.62F, 1.85F).scale(1F)
                 .stats(9400, 470, 3).experience(80).alignment(100).aggressive(true).teleport(true)
-                .attacks(new byte[]{3, 5, 1}, new byte[]{7, 7, 7}).aura(0xFFB43F),
+                .attacks(new byte[]{3, 5, 1}, new byte[]{7, 7, 7}).aura(0xFFFFFF),
             7, 3).build();
-        public GtVegetaSsj4(World world) { super(world); }
+        public GtVegetaSsj4(World world) { super(world); setAuraStyle(AuraStyle.SUPER_SAIYAN); }
         @Override public MobProfile getProfile() { return PROFILE; }
     }
 
@@ -226,9 +226,9 @@ public final class SagaRoster {
         static final MobProfile PROFILE = FightingStyle.WAVE.equip(
             MobProfile.of("gt_gogeta_ssj4", "gt_gogeta_ssj4").size(.65F, 1.95F).scale(1F)
                 .stats(15800, 790, 3).experience(80).alignment(100).aggressive(true).teleport(true)
-                .attacks(new byte[]{3, 5, 1}, new byte[]{2, 2, 2}).aura(0xFF533A),
+                .attacks(new byte[]{3, 5, 1}, new byte[]{2, 2, 2}).aura(0xFFFFFF),
             2, 21).build();
-        public GtGogetaSsj4(World world) { super(world); }
+        public GtGogetaSsj4(World world) { super(world); setAuraStyle(AuraStyle.SUPER_SAIYAN); }
         @Override public MobProfile getProfile() { return PROFILE; }
     }
 
@@ -266,9 +266,9 @@ public final class SagaRoster {
         static final MobProfile PROFILE = FightingStyle.WAVE.equip(
             MobProfile.of("daima_goku", "daima_goku").size(.5F, 1.3F).scale(1F)
                 .stats(7400, 370, 3).experience(80).alignment(100).aggressive(true).teleport(true)
-                .attacks(new byte[]{3, 5, 1}, new byte[]{4, 4, 4}).aura(0xFF3A3A),
+                .attacks(new byte[]{3, 5, 1}, new byte[]{4, 4, 4}).aura(0xFFFFFF),
             4, 3).build();
-        public DaimaGoku(World world) { super(world); }
+        public DaimaGoku(World world) { super(world); setAuraStyle(AuraStyle.SUPER_SAIYAN); }
         @Override public MobProfile getProfile() { return PROFILE; }
     }
 
@@ -516,7 +516,7 @@ public final class SagaRoster {
         static final MobProfile PROFILE = FightingStyle.WAVE.equip(
             MobProfile.of("android17", "android17").size(.6F, 1.8F).scale(1F)
                 .stats(5100, 255, 3).experience(80).alignment(100).aggressive(true).teleport(true)
-                .attacks(new byte[]{3, 5, 1}, new byte[]{6, 6, 6}).aura(0x36E985),
+                .attacks(new byte[]{3, 5, 1}, new byte[]{6, 6, 6}).aura(0xFFFFFF),
             6, 3).build();
         public Android17(World world) { super(world); }
         @Override public MobProfile getProfile() { return PROFILE; }
@@ -526,7 +526,7 @@ public final class SagaRoster {
         static final MobProfile PROFILE = FightingStyle.BLAST.equip(
             MobProfile.of("android18", "android18").size(.56F, 1.69F).scale(.94F)
                 .stats(5000, 250, 3).experience(80).alignment(100).aggressive(true).teleport(true)
-                .attacks(new byte[]{3, 5, 1}, new byte[]{7, 7, 7}).aura(0xFFE77E),
+                .attacks(new byte[]{3, 5, 1}, new byte[]{7, 7, 7}).aura(0xFFFFFF),
             7, 3).build();
         public Android18(World world) { super(world); }
         @Override public MobProfile getProfile() { return PROFILE; }
