@@ -71,6 +71,7 @@ public class ClientProxy extends CommonProxy implements IResourceManagerReloadLi
         if (resources instanceof IReloadableResourceManager) {
             ((IReloadableResourceManager) resources).registerReloadListener(this);
         }
+        com.dragonblockentities.client.GuiFighterAtlas.register();
         // warm the rig map so the first render frame does not stall
         com.dragonblockentities.lib.DbeLog.info("rig entries: " + RigData.size());
         MinecraftForge.EVENT_BUS.register(new DbeSpiritMoteRenderer());
