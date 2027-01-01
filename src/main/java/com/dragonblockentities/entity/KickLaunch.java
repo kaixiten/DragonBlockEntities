@@ -9,7 +9,7 @@ final class KickLaunch {
     private final DbeMobEntity mob;
     private double originX, originZ, dirX, dirZ, advanced;
     private int targetId, started, lastStep;
-    private boolean braking, flightCarry;
+    private boolean braking, flightCarry, trackedHurtWindow;
 
     KickLaunch(DbeMobEntity mob) { this.mob = mob; }
 
@@ -61,9 +61,14 @@ final class KickLaunch {
         started = lastStep = mob.ticksExisted;
         flightCarry = combo && AerialCombat.playerFlying(p);
         braking = flightCarry || turbo(p);
+        // DBC can accept a hit in Body without setting vanilla invulnerability.
+        // Only confirmed combo ends are eligible for that path. If a window
+        // was present, its early cancellation still ends the carry as before.
+        trackedHurtWindow = !combo || p.hurtResistantTime > 0;
         // Ordinary ground recoil coasts for about 15 blocks. Flight and turbo can brake
         // between packets, so deliver its shorter impulse in bounded steps.
         impulse(p, braking ? 3.15 : speed, lift);
+        if (combo) MeleePause.preserveLaunch(p);
     }
 
     private void impulse(EntityPlayer p, double speed, double lift) {
@@ -80,7 +85,8 @@ final class KickLaunch {
         if (now - started > 10 || now - lastStep > 3 || mob.reaction.occupied()
                 || !(mob.getAttackTarget() instanceof EntityPlayer)) return;
         EntityPlayer p = (EntityPlayer)mob.getAttackTarget();
-        if (p.getEntityId() != targetId || p.hurtResistantTime <= 0 || !CombatRules.canHit(mob, p)
+        if (p.getEntityId() != targetId || (trackedHurtWindow && p.hurtResistantTime <= 0)
+                || !CombatRules.canHit(mob, p)
                 || !mob.canEntityBeSeen(p) || !(flightCarry ? AerialCombat.playerFlying(p) : turbo(p))) return;
         double x = p.posX - originX, z = p.posZ - originZ;
         double along = x * dirX + z * dirZ;

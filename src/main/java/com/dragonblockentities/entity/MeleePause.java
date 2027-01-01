@@ -1,8 +1,8 @@
 package com.dragonblockentities.entity;
 
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.Iterator;
-import java.util.Set;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.EventPriority;
@@ -12,6 +12,7 @@ import cpw.mods.fml.common.network.NetworkRegistry;
 import cpw.mods.fml.common.network.simpleimpl.*;
 import cpw.mods.fml.relauncher.Side;
 import io.netty.buffer.ByteBuf;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.world.World;
 
@@ -20,7 +21,7 @@ public final class MeleePause implements IMessage {
     private static SimpleNetworkWrapper channel;
     private static final AtomicReference<MeleePause> pending = new AtomicReference<>();
     // Only accessed on the server thread, drained once after all finishers.
-    private static final Set<EntityPlayerMP> victims = new HashSet<>();
+    private static final Map<EntityPlayerMP, MeleePause> victims = new HashMap<>();
     private int playerId;
     private float x, y, z;
 
@@ -39,7 +40,22 @@ public final class MeleePause implements IMessage {
     }
 
     static void queue(EntityPlayerMP victim) {
-        if (victim.playerNetServerHandler != null && !victim.worldObj.isRemote) victims.add(victim);
+        if (victim.playerNetServerHandler != null && !victim.worldObj.isRemote)
+            victims.computeIfAbsent(victim, ignored -> new MeleePause());
+    }
+
+    // The tracker can send S12 and clear velocityChanged between contact
+    // and the end of the world tick. A later pause must not erase that launch.
+    static void preserveLaunch(EntityPlayer victim) {
+        if (victim.worldObj.isRemote) return;
+        MeleePause pause = victims.get(victim);
+        if (pause != null) pause.capture(victim);
+    }
+
+    private void capture(EntityPlayer p) {
+        x = clamp(p.motionX);
+        y = clamp(p.motionY);
+        z = clamp(p.motionZ);
     }
 
     public static final class Dispatch {
@@ -55,21 +71,16 @@ public final class MeleePause implements IMessage {
 
         private void flush(World world) {
             if (victims.isEmpty()) return;
-            for (Iterator<EntityPlayerMP> it = victims.iterator(); it.hasNext();) {
-                EntityPlayerMP p = it.next();
+            Iterator<Map.Entry<EntityPlayerMP, MeleePause>> it = victims.entrySet().iterator();
+            while (it.hasNext()) {
+                Map.Entry<EntityPlayerMP, MeleePause> entry = it.next();
+                EntityPlayerMP p = entry.getKey();
                 if (world != null && p.worldObj != world) continue;
+                MeleePause pause = entry.getValue();
                 it.remove();
                 if (!p.isEntityAlive() || p.playerNetServerHandler == null) continue;
-                MeleePause pause = new MeleePause();
                 pause.playerId = p.getEntityId();
-                // The rush finisher is decided at server END, after the world
-                // tracker. Its pause can arrive after vanilla's next velocity
-                // packet. Preserve the confirmed impulse in either order.
-                if (p.velocityChanged) {
-                    pause.x = clamp(p.motionX);
-                    pause.y = clamp(p.motionY);
-                    pause.z = clamp(p.motionZ);
-                }
+                if (p.velocityChanged) pause.capture(p);
                 channel.sendTo(pause, p);
             }
         }
@@ -93,7 +104,7 @@ public final class MeleePause implements IMessage {
         }
     }
 
-    public static boolean consume(net.minecraft.entity.player.EntityPlayer player) {
+    public static boolean consume(EntityPlayer player) {
         MeleePause pause = pending.getAndSet(null);
         if (pause == null || player == null || player.getEntityId() != pause.playerId
                 || !player.isEntityAlive() || player.isRiding()) return false;
