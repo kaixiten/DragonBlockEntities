@@ -1,42 +1,47 @@
-# Dragon Block Entities
+# Dragon Block Entities 0.1
 
-A Minecraft Forge 1.7.10 mod for animated Dragon Ball fighters, melee combat, companions and ki attacks. The client uses GeckoLib for skeletal animation and LWJGL for the effects.
+[简体中文](README.zh-CN.md) · [Fighter roster](models/resources/assets/dragonblockentities/selected.tsv) · [Ki rendering](docs/KI-RENDERING.md)
 
-**[How the ki renderer works](docs/KI-RENDERING.md)** follows a beam from an animated palm to its impact. To go straight to the implementation, start with [DbeChargeRenderer](src/main/java/com/dragonblockentities/client/DbeChargeRenderer.java), [DbeKiWaveRenderer](src/main/java/com/dragonblockentities/client/DbeKiWaveRenderer.java) and [KiStream](src/main/java/com/dragonblockentities/client/KiStream.java).
+Dragon Block Entities (DBE) adds fighters, recruitable companions and ki attacks to Dragon Block C on **Minecraft Forge 1.7.10**. The public roster covers 100 characters and 291 appearances. You can recruit 30 characters as the story progresses.
 
-## What's in this edition
+## Play
 
-The [roster](models/resources/assets/dragonblockentities/selected.tsv) contains 291 appearances across 54 base registrations and 237 variants, including both masked Bardock forms. Nine shared melee animation banks cover different fighting styles and body shapes. Try these commands in a test world with cheats enabled.
+Open the Dragon Block C character screen and click **DB** to browse the fighter atlas. Use the arrow keys to change eras and outfits. **Recruit** shows the requirements for the selected fighter. Shift-click **DB** to manage up to four companions. You can also bind **Fighter atlas** in Controls.
 
-```text
-/dbesummon broly
-/dbesummon vegeta_ssj
-/dbesummon bardock_xv
-/dbesummon bardock_xv_ssj
-```
+NPCs can fight on the ground and in the air, guard, counter, throw, pursue and charge ki. Some fighters can link eleven hits and launch their opponent. The original public animation banks supply the poses for each hit. The counter gauge follows the DBC status bars.
 
-This public source edition is smaller than the local preview. It uses an exchange-based combat policy, procedural aura and strike effects, alternative animation templates and Minecraft sound references. It excludes third-party packs, voice recordings, demonstration worlds and private build files. Use a fresh test world and matching client and server builds. A save from a larger roster may contain unavailable fighters.
+With command permission, use `/dbesummon broly` for a single opponent or `/dbesquad raid goku_ssj piccolo` for a team. Use `/dbesquad status raid` to check the team and `/dbesquad dismiss raid` to remove it. Server console summons appear near world spawn.
+
+## Requirements
+
+| Mod | Client | Dedicated server |
+| --- | --- | --- |
+| Dragon Block Entities 0.1 | Required | Required |
+| JRMCore 1.3.51 | Required | Required |
+| Dragon Block C 1.4.85 | Required | Required |
+| JBRA Client 1.6.52 | Required | Omit |
+| CustomNPC+ 1.11.1 | Optional | Optional |
+| UniMixins 0.3.1 | Optional | Optional |
+
+CustomNPC+ enables DBE models, animations and combat AI on custom NPCs. UniMixins improves ki sensing and small hits on high-health targets, and supports NPC+ guard calculations. DBE includes its own GeckoLib runtime. Keep standalone GeckoLib if another mod requires it.
+
+Install matching DBE builds on both sides. Back up your world before changing editions. This source tree uses the public models, textures, animation banks and Minecraft sound references. Saves made with a larger roster may reference unavailable fighters. The separate player combat mod and voice packs are excluded.
 
 ## Build
 
-Use the Gradle wrapper with JDK 25. The Minecraft toolchain also needs Java 8. The first build needs network access for Gradle, Forge and toolchain dependencies. Provide these development dependencies in the ignored `lib/` directory. The repository does not distribute them.
+Use JDK 25 for Gradle and a Java 8 toolchain for Minecraft. The first build needs network access. Supply all five dependency files in the ignored `lib/` directory, including the two optional integrations.
 
-| File | Purpose |
-| --- | --- |
-| `JRMCore-v1.3.51.jar` | Dragon Block C core |
-| `DragonBlockC-v1.4.85.jar` | Minecraft 1.7.10 combat integration |
-| `JBRA-Client-v1.6.52.jar` | Client rendering integration |
-| `CustomNPC-Plus-1.11.1.jar` | Development classpath for the optional NPC integration |
-
-DBE includes its own animation runtime in `com.dragonblockentities.internal.gecko`. No separate GeckoLib JAR is needed for DBE. Keep it if another mod requires it.
-
-On Windows, open PowerShell in the repository root and run the Gradle wrapper.
-
-```powershell
-.\gradlew.bat build
+```text
+lib/JRMCore-v1.3.51.jar
+lib/DragonBlockC-v1.4.85.jar
+lib/JBRA-Client-v1.6.52.jar
+lib/CustomNPC-Plus-1.11.1.jar
+lib/+unimixins-all-1.7.10-0.3.1.jar
 ```
 
-On Linux or macOS use `./gradlew build`. The output is in `build/libs/`. Animation data is checked in. To validate it with Node.js 22 or newer, run both commands.
+In the repository root, run `.\gradlew.bat build` in PowerShell or `./gradlew build` on Linux or macOS. Install `build/libs/dragonblockentities-0.1.jar`. The `-dev` and `-sources` files are for development.
+
+Gradle checks the public roster, geometry, textures and embedded animation runtime. To verify the checked-in animation banks with Node.js 22 or newer, run both commands.
 
 ```sh
 node tools/animgen/melee-banks.cjs --check

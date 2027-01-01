@@ -1,6 +1,6 @@
 # Notices
 
-Dragon Block Entities, public edition 83, December 2026. Maintained by kaixiten (ten).
+Dragon Block Entities, public edition 0.1, January 2027. Maintained by kaixiten (ten).
 
 * The original DBE implementation in this tree is available under the [MIT license](LICENSE). The author has also authorized MIT distribution of the TenKiVisuals code included in this project. This grant covers the copies here and does not change the license of the standalone project.
 * The [model collection](models/) is distributed under [GPL version 3](models/LICENSE). Credits to Hedaox, author of Ninjin Entities, copyright 2020. In December 2026 kaixiten adapted the models to GeckoLib geometry, split articulated joints, mapped bones and added animations. The editable geometry, textures, rig metadata and animation data are included. The two masked Bardock models are based on kaixiten's own 2024 work. The public collection does not include third-party game JARs, voice clips, or a Minecraft installation.
