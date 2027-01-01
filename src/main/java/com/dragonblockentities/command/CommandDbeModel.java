@@ -10,7 +10,7 @@ import com.dragonblockentities.model.ModelAssets;
 import net.minecraft.command.CommandBase;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 
 /**
@@ -30,7 +30,7 @@ public class CommandDbeModel extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/dbemodel <modelKey> [skinKey] [scale]";
+        return "command.dbemodel.usage";
     }
 
     @Override
@@ -49,15 +49,15 @@ public class CommandDbeModel extends CommandBase {
     @Override
     public void processCommand(ICommandSender sender, String[] args) {
         if (args.length == 0) {
-            sender.addChatMessage(new ChatComponentText("Usage: " + getCommandUsage(sender)));
-            sender.addChatMessage(new ChatComponentText("Models available: " + ModelAssets.modelKeys().size()
-                + ", skins: " + ModelAssets.skinKeys().size()));
+            sender.addChatMessage(new ChatComponentTranslation(getCommandUsage(sender)));
+            sender.addChatMessage(new ChatComponentTranslation("command.dbemodel.count",ModelAssets.modelKeys().size(),
+                    ModelAssets.skinKeys().size()));
             return;
         }
         String model = args[0];
         if (!ModelAssets.hasModel(model)) {
-            sender.addChatMessage(new ChatComponentText("Unknown model: " + model
-                + " (expected assets/" + ModVars.MOD_ID + "/geo/" + model + ".geo.json)"));
+            sender.addChatMessage(new ChatComponentTranslation("command.dbemodel.unknown",model,
+                    "assets/" + ModVars.MOD_ID + "/geo/" + model + ".geo.json"));
             return;
         }
         String skin = args.length > 1 ? args[1] : model;
@@ -79,10 +79,9 @@ public class CommandDbeModel extends CommandBase {
         // 预览实体只在客户端生成（它没注册成 mod 实体：注册了会被 FML 的实体同步包踢出世界）
         com.dragonblockentities.Main.proxy.spawnSandboxPreview(model, skin, scale, x, y, z, 180.0F);
         if (!ModelAssets.hasModel(model)) {
-            sender.addChatMessage(new ChatComponentText("Spawned preview, but " + model
-                + " is not in the mod assets yet (client needs it in the resource manager / models folder)."));
+            sender.addChatMessage(new ChatComponentTranslation("command.dbemodel.missing",model));
         } else {
-            sender.addChatMessage(new ChatComponentText("Preview: model=" + model + " skin=" + skin + " scale=" + scale));
+            sender.addChatMessage(new ChatComponentTranslation("command.dbemodel.preview",model,skin,scale));
         }
     }
 }

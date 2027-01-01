@@ -15,6 +15,13 @@ tasks.named('processResources') {
     from('LICENSE') { into 'META-INF' }
     from('models/LICENSE') { into 'META-INF'; rename { 'LICENSE-models' } }
     from('NOTICE.md') { into 'META-INF' }
+    // Minecraft 1.7.10 loads only en_US and the exact language selected by the player.
+    ['es_MX', 'es_AR', 'es_UY', 'es_VE'].each { code ->
+        from('src/main/resources/assets/dragonblockentities/lang/es_ES.lang') {
+            into 'assets/dragonblockentities/lang'
+            rename { code + '.lang' }
+        }
+    }
 }
 
 apply from: 'gradle/public-roster.gradle'
