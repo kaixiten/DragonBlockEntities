@@ -457,5 +457,113 @@
         "type": "event"
       }
     ]
+  },
+  "combat.ki.cannon_fx_charge": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:portal.trigger",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.cannon_fx_fire": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:ghast.fireball",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.kame_fx_charge": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:portal.trigger",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.kame_fx_fire": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:ghast.fireball",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.disc_fx_charge": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:portal.trigger",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.disc_fx_fire": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:ghast.fireball",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.flash_fx_charge": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:portal.trigger",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.flash_fx_fire": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:ghast.fireball",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.galick_fx_charge": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:portal.trigger",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.galick_fx_fire": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:ghast.fireball",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.cannon_full_fx_charge": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:portal.trigger",
+        "type": "event"
+      }
+    ]
+  },
+  "combat.ki.kaioken_charge": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "minecraft:portal.trigger",
+        "type": "event"
+      }
+    ]
   }
 }

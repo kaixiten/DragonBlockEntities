@@ -239,9 +239,9 @@ public final class SkillExecutor {
         }
         if (castSkill != null && castSkill.category == SkillCategory.RANGED) {
             int elapsed = castSkill.castTicks - castTimer;
-            if (elapsed >= chargeDelay(castSkill) && !mob.isChargeVisualActive()) mob.setChargeVisualActive(true);
-            // One aim point per volley, committed early enough for a sidestep.
-            if (playerMove && aim == null && castTimer <= (castSkill.ultimate() ? 24 : 10))
+            if (elapsed >= castSkill.chargeDelay() && !mob.isChargeVisualActive()) mob.setChargeVisualActive(true);
+            // Single shots commit before release. Each barrage shot picks its own aim.
+            if (playerMove && aim == null && castSkill.lockAim(castTimer))
                 aim = Vec3.createVectorHelper(lockedTarget.posX, lockedTarget.posY + lockedTarget.height * .6, lockedTarget.posZ);
         }
         if (castSkill != null && castTimer > 0) {
@@ -364,13 +364,6 @@ public final class SkillExecutor {
                 if (mob.mind.wantsRush(gap)) tryRush(gap, target, false);
             }
         }
-    }
-
-    private static int chargeDelay(Skill skill) {
-        if (skill.spiral()) return 10;
-        if (skill == SkillRegistry.FINAL_FLASH) return 20;
-        if (skill == SkillRegistry.GALICK_GUN || skill == SkillRegistry.MASENKO) return 4;
-        return "ki_kame".equals(skill.animation) ? 12 : 0;
     }
 
     private void abort() {
@@ -498,7 +491,7 @@ public final class SkillExecutor {
         }
         this.cooldowns[skill.id] = skill.cooldownTicks;
         mob.setCasting(true, skill.id);
-        mob.setChargeVisualActive(skill.category == SkillCategory.RANGED && chargeDelay(skill) == 0);
+        mob.setChargeVisualActive(skill.category == SkillCategory.RANGED && skill.chargeDelay() == 0);
         if (skill.category == SkillCategory.RANGED) {
             // 40 tick 起步，20 格外约 80 tick，再加 0~20 随机错开。
             rangedCooldown = 40 + (int) Math.min(60.0D, mob.getDistanceToEntity(mob.getAttackTarget() == null ? mob : mob.getAttackTarget()) * 2.0D)

@@ -1,5 +1,7 @@
 package com.dragonblockentities.skill;
 
+import com.dragonblockentities.roster.LookCatalog;
+
 /**
  * Data driven skill definition. Skills are shared by every mob: the profile lists the ids it can
  * use, the executor decides when to fire one and which animation to play.
@@ -70,22 +72,55 @@ public final class Skill {
         this.sound = sound;
     }
 
+    /** Portion of a windup before the visible energy reaches the hands, in ticks. */
+    public int chargeDelay() {
+        if (spiral()) return 10;
+        if (this == SkillRegistry.FINAL_FLASH) return 20;
+        if (this == SkillRegistry.GALICK_GUN || this == SkillRegistry.MASENKO) return 4;
+        return "ki_kame".equals(animation) ? 12 : 0;
+    }
+
+    /** Barrage hands aim separately. Other shots commit before the release frame. */
+    public boolean lockAim(int remaining) {
+        return category == SkillCategory.RANGED && this != SkillRegistry.KI_BARRAGE
+                && remaining <= (ultimate() ? 24 : 10);
+    }
+
     public boolean ultimate() {
         return this == SkillRegistry.SPIRIT_BOMB || this == SkillRegistry.FINAL_FLASH || this == SkillRegistry.FOCUSED_CANNON
                 || this == SkillRegistry.FULL_BLAST || this == SkillRegistry.DEATH_BALL || this == SkillRegistry.FULL_WAVE;
     }
 
-    public String kiCue(String model, boolean charge) {
-        String pair = sound;
-        // Shared poses must not give everyone Goku's or Vegeta's voice.
-        if ("kame".equals(pair) && !model.startsWith("goku") && !model.startsWith("gt_goku")
-                && !model.equals("daima_goku")) pair = "wave";
-        if (("bigbang".equals(pair) || "galick".equals(pair) || "flash".equals(pair)) && !model.contains("vegeta"))
-            pair = "bigbang".equals(pair) ? "ball" : "flash".equals(pair) ? "power" : "wave";
-        if ("cannon".equals(pair) && !"piccolo".equals(model)) pair = "wave";
-        if ("deathball".equals(pair) && !"frieza".equals(model)) pair = "power";
-        if ("disc".equals(pair) && !"krillin".equals(model)) pair = "ball";
-        return "dragonblockentities:combat.ki." + pair + (charge ? "_charge" : "_fire");
+    private static boolean voicedBy(String registryKey, String actor) {
+        LookCatalog.Look look = registryKey == null ? null : LookCatalog.get(registryKey);
+        return look != null && look.voicedBy(actor);
+    }
+
+    private String kiRecording(String registryKey, boolean charge) {
+        // The rush starts a shortened call before the synced skill switches to KI_WAVE.
+        if (this == SkillRegistry.KAIOKEN_ATTACK)
+            return voicedBy(registryKey, "goku") ? (charge ? "kaioken" : "kame") : "kame_fx";
+        switch (sound) {
+            case "cannon":
+                if (voicedBy(registryKey, "piccolo")) return sound;
+                return charge && this == SkillRegistry.FOCUSED_CANNON ? "cannon_full_fx" : "cannon_fx";
+            case "kame": return voicedBy(registryKey, "goku") ? sound : "kame_fx";
+            case "flash":
+            case "galick": return voicedBy(registryKey, "vegeta") ? sound : sound + "_fx";
+            case "disc": return voicedBy(registryKey, "krillin") ? sound : "disc_fx";
+            case "bigbang": return voicedBy(registryKey, "vegeta") ? sound : "ball";
+            case "deathball": return voicedBy(registryKey, "frieza") ? sound : "power";
+            case "masenko": return voicedBy(registryKey, "gohan") ? sound : "wave";
+            case "burning": return voicedBy(registryKey, "trunks") ? sound : "ball";
+            case "kikoho": return charge || voicedBy(registryKey, "tien") ? sound : "power";
+            case "spirit": return voicedBy(registryKey, "goku") ? sound : "power";
+            default: return sound;
+        }
+    }
+
+    public String kiCue(String registryKey, boolean charge) {
+        return "dragonblockentities:combat.ki." + kiRecording(registryKey, charge)
+                + (charge ? "_charge" : "_fire");
     }
 
     public boolean spiral() {

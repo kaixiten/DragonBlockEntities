@@ -1,6 +1,7 @@
 package com.dragonblockentities.skill;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -30,11 +31,20 @@ import java.util.List;
  */
 public final class SkillRegistry {
 
-    private static final List<Skill> SKILLS = new ArrayList<Skill>();
+    // Cooldown state uses one bit per stable skill ID. Registration order is
+    // deliberately independent of wire IDs (e.g. 9 precedes 8).
+    private static final Skill[] BY_ID = new Skill[Long.SIZE];
+    private static final List<Skill> SKILLS = new ArrayList<>();
+    private static final List<Skill> ORDERED = Collections.unmodifiableList(SKILLS);
 
     private SkillRegistry() {}
 
     private static Skill add(Skill s) {
+        if (s.id <= 0 || s.id >= BY_ID.length || s.id == 7 || s.id == 10 || s.id == 18)
+            throw new IllegalArgumentException("Unavailable skill ID " + s.id + " for " + s.name);
+        if (BY_ID[s.id] != null)
+            throw new IllegalArgumentException("Duplicate skill ID " + s.id + " for " + s.name + " and " + BY_ID[s.id].name);
+        BY_ID[s.id] = s;
         SKILLS.add(s);
         return s;
     }
@@ -157,13 +167,38 @@ public final class SkillRegistry {
         32, "Crushing Drive", SkillCategory.MELEE, "broly_catch", 24, 9, 210,
         1.6D, 0, -1, 1, 0, .5F, 5F, 0F, 0F, false, false, ""));
 
+    public static final Skill GIANT_STOMP = add(new Skill(
+        33, "Ground Shock", SkillCategory.MELEE, "giant_stomp", 23, 30, 150,
+        1.15D, 0, -1, 1, 0, .35F, 6F, 0F, 0F, false, false, ""));
+    public static final Skill GIANT_TOSS = add(new Skill(
+        34, "Giant Toss", SkillCategory.MELEE, "giant_toss", 23, 33, 175,
+        1.45D, 0, -1, 1, 0, .5F, 3.35F, 0F, 0F, false, false, ""));
+
+    public static final Skill KAIOKEN_ATTACK = add(new Skill(
+        35, "Kaioken Attack", SkillCategory.MELEE, "kaioken_attack", 29, 31, 240,
+        3.0D, 0, -1, 1, 0, .65F, 6F, 0F, 0F, false, false, ""));
+
+    /** Roshi's electric hold. A short, narrow channel with an interruptible warning. */
+    public static final Skill THUNDER_SHOCK = add(new Skill(
+        36, "Thunder Shock Surprise", SkillCategory.RANGED, "ki_kikoho", 28, 42, 240,
+        1.05D, 3, 7, 1, 0, 7F, 21F, .68F, 1.1F, true, true, "wave"));
+
+    /** Grounded feint into one committed punch. */
+    public static final Skill DRUNKEN_FIST = add(new Skill(
+        37, "Drunken Fist", SkillCategory.MELEE, "angle_step", 9, 18, 125,
+        1.15D, 0, -1, 1, 0, .65F, 2.15F, 0F, 0F, false, false, ""));
+
+    /** Ordinary dodgeable destruction energy. The close-range execution has no projectile. */
+    public static final Skill HAKAI_BLAST = add(new Skill(
+        38, "Destruction Energy", SkillCategory.RANGED, "ki_bigbang", KI_FIRE, KI_ANIM, 160,
+        2.6D, 5, 5, 1, 0, 6F, 40F, 1.45F, 1.9F, false, false, "ball"));
+
     public static Skill byId(int id) {
-        for (Skill s : SKILLS) if (s.id == id) return s;
-        return null;
+        return id >= 0 && id < BY_ID.length ? BY_ID[id] : null;
     }
 
     public static List<Skill> all() {
-        return SKILLS;
+        return ORDERED;
     }
 
     public static int count() {
