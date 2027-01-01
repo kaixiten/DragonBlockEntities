@@ -33,8 +33,8 @@ final class CombatSounds {
     }
 
     static void fire(DbeMobEntity mob, Skill skill) {
-        // No cooldown here: the volley pays for one cast but has one sound per spawned shot.
-        float gain = skill.shots > 1 ? .32F : skill == SkillRegistry.QUICK_SHOT ? .38F : .78F;
+        // A conventional volley sounds per shot. Rain has a single release cue.
+        float gain = skill.shots > 1 && skill != SkillRegistry.KI_RAIN ? .32F : skill == SkillRegistry.QUICK_SHOT ? .38F : .78F;
         mob.playSound(skill.kiCue(mob.getProfile().registryName, false), gain, 1F);
     }
 

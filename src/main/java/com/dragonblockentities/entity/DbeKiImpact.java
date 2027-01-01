@@ -12,6 +12,7 @@ public final class DbeKiImpact extends Entity {
 
     public static final byte FISTS = 7, CUT = 8, VOLLEY = 9, NOVA = 10;
     public static final byte SKIP_TELL = 11, SKIP_FIELD = 12, BARRIER_BREAK = 13;
+    public static final byte RAIN_CONTACT = 14;
 
     public DbeKiImpact(World world) {
         super(world);
@@ -25,9 +26,19 @@ public final class DbeKiImpact extends Entity {
     }
 
     static void spawn(World world, Vec3 point, float radius, int rgb, byte style) {
+        spawn(world, point, radius, rgb, style, 0, 0);
+    }
+
+    static void rain(World world, Vec3 point, Vec3 normal, boolean shield) {
+        float yaw = (float)Math.toDegrees(Math.atan2(normal.xCoord, normal.zCoord));
+        float pitch = (float)-Math.toDegrees(Math.atan2(normal.yCoord, Math.hypot(normal.xCoord, normal.zCoord)));
+        spawn(world, point, shield ? .86F : .54F, shield ? 0x91FFA4 : KiRain.BLUE, RAIN_CONTACT, yaw, pitch);
+    }
+
+    private static void spawn(World world, Vec3 point, float radius, int rgb, byte style, float yaw, float pitch) {
         if (world.isRemote) return;
         DbeKiImpact effect = new DbeKiImpact(world);
-        effect.setPosition(point.xCoord, point.yCoord, point.zCoord);
+        effect.setPositionAndRotation(point.xCoord, point.yCoord, point.zCoord, yaw, pitch);
         effect.dataWatcher.updateObject(20, radius);
         effect.dataWatcher.updateObject(21, rgb);
         effect.dataWatcher.updateObject(22, style);
@@ -124,7 +135,7 @@ public final class DbeKiImpact extends Entity {
         if (kind() == SKIP_TELL) return 6;
         if (kind() == SKIP_FIELD) return 12;
         if (kind() == FISTS) return radius() > 1 ? 8 : 6;
-        if (kind() == CUT || kind() == VOLLEY) return 6;
+        if (kind() == CUT || kind() == VOLLEY || kind() == RAIN_CONTACT) return 6;
         if (kind() == NOVA) return Math.min(36, 14 + (int)(radius() * 3));
         if (kind() == KI) return Math.min(32, 9 + (int) (radius() * 3));
         if (kind() == ROCK) return 96;

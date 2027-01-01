@@ -1,6 +1,7 @@
 // Ported from TenKiVisuals 1.2.0-preview.7 (ten).
 package com.dragonblockentities.client;
 
+import com.dragonblockentities.entity.KiRain;
 import org.lwjgl.opengl.GL11;
 
 import static com.dragonblockentities.client.KiOrbCard.smooth;
@@ -11,7 +12,7 @@ import static com.dragonblockentities.client.KiOrbCard.smooth;
  * Scratch storage belongs to the renderer, never to an entity or its trail list.
  */
 final class KiStream {
-    enum Kind { WAVE, LASER, COMET, SPIRAL, RAIN }
+    enum Kind { WAVE, LASER, COMET, SPIRAL }
 
     static final class Point {
         double x, y, z, distance;
@@ -157,18 +158,80 @@ final class KiStream {
         p.z += va*(b.z-prev.z) + vb*(next.z-a.z) - (start+end)*(b.z-a.z);
     }
 
+    /** The recorded path owns the white core. Two shorter, finer threads flare
+     * out in world space then taper back toward it without adding hitboxes. */
+    void drawRain(KiRain.Trace trace, double hx, double hy, double hz, float radius, int seed, float partial) {
+        if (trace == null || trace.size() == 0) return;
+        int n = trace.size();
+        double dx = hx-trace.x(n-1), dy = hy-trace.y(n-1), dz = hz-trace.z(n-1);
+        if (dx*dx+dy*dy+dz*dz > 64) return;
+        for (int i=0; i<n; i++) add(trace.x(i)-hx,trace.y(i)-hy,trace.z(i)-hz,1);
+        add(0,0,0,1);
+        double total = length();
+        if (total < .56) return;
+        // The core collapses after the throw. Let the tail travel down the
+        // recorded curve rather than leaving a fixed point behind the caster.
+        double age = n - 1 + partial;
+        double start = total*.71*smooth(2.8F,10.6F,(float)age);
+        float gain = smooth(.56F,1.63F,(float)total);
+
+        Point base = path[0];
+        double flat = Math.hypot(base.x,base.z);
+        double sideX = flat > 1e-6 ? -base.z/flat : 1;
+        double sideZ = flat > 1e-6 ? base.x/flat : 0;
+        float flow = (seed & 255) * 2.399963F;
+        // Keep even nearly head-on paths visible. The two glints stop short of
+        // the actual target, so the white tip remains the only point of contact.
+        for (int ray=-1; ray<=1; ray++) {
+            boolean main = ray==0;
+            double a = flow + (ray > 0 ? 2.72 : 0);
+            double wave = Math.sin(a);
+            double end = main ? total : total-(total-start)*(.16-.118*wave);
+            double length = end-start;
+            double side = main ? 0 : Math.cos(a)*.82;
+            double lift = main ? 0 : wave*.85;
+            float width = radius*(main ? .44F : .174F) * (1+.12F*(float)wave);
+            int steps = Math.max(6, Math.min(main ? 44 : 30, (int)Math.ceil(length*2.2)));
+            int segment = 1;
+            double cap = Math.min(length*.26, main ? 1.04 : .58);
+            int last = steps + 4;
+            for (int i=0; i<=last; i++) {
+                double s = i<=steps ? start+(length-cap)*i/steps : end - (last-i)*cap*.25;
+                segment = sample(i,segment,s,width,1);
+                Point p = rows[i];
+                arcSample(p, segment);
+                float u = (float)((s-start)/length);
+                double offset = Math.min(1,s*.16)*(.36 + .64*Math.sin(2.95*s/total));
+                p.x += sideX*side*offset;
+                p.y += lift*offset;
+                p.z += sideZ*side*offset;
+                float tail = smooth(0,.41F,u);
+                float tip = (float)Math.min(1,(end-s)/cap);
+                float front = 1 - smooth(.5F,3.5F,(float)(end-s));
+                p.radius *= (.08F+.92F*tail) * (.48F+.52F*u+.47F*front) * tip;
+                p.fade = gain*tail*(main ? 1 : .82F) * (.88F+.12F*front);
+            }
+            for (int i=0; i<=last; i++) {
+                Point p=rows[i];
+                orient(p, rows[Math.max(0,i-1)], rows[Math.min(last,i+1)], i);
+                p.fade *= .23F+.77F*smooth(.03F,.36F,p.side);
+            }
+            KiRainFx.ray(rows,last,main);
+        }
+    }
+
     void draw(Kind kind, KiPalette palette, float width, float headRadius, float age,
               float alpha, boolean anchored) {
         double length = length();
         if (length < .001 || width <= .001F || alpha <= .004F) return;
         boolean wave = kind == Kind.WAVE, comet = kind == Kind.COMET, spiral = kind == Kind.SPIRAL;
-        boolean laser = kind == Kind.LASER, rain = kind == Kind.RAIN;
+        boolean laser = kind == Kind.LASER;
         float swell = wave ? smooth(.3F, 1.8F, (float) length) : 0;
         float head = width * (1 + swell * (Math.max(1.30F, Math.min(1.6F, headRadius / width)) - 1));
         // Reserve samples for the rounded front even on a very long, thin wave.
         double cap = wave ? Math.min(length * .8, head * 2.6) : 0;
         int extra = wave ? 18 : 0;
-        int steps = rain ? 24 : comet ? 16 : spiral ? Math.min(rows.length - 1, count - 1) :
+        int steps = comet ? 16 : spiral ? Math.min(rows.length - 1, count - 1) :
             Math.max(4, Math.min(wave ? 192 : 96, (int) Math.ceil((length - cap) / (width * .54))));
         int last = steps + extra;
         int segment = 1;
@@ -178,7 +241,6 @@ final class KiStream {
             if (spiral) s = path[i * (count - 1) / steps].distance;
             segment = sample(i, segment, s, width, alpha);
             Point p = rows[i];
-            if (rain) arcSample(p, segment);
             float axis = (float) (s / width);
             float flow = axis - age * (wave ? .64F : 1.06F);
             float pulse = smooth(.36F, 1, (float) Math.cos(flow * .50F));
@@ -205,10 +267,6 @@ final class KiStream {
                 p.halo = smooth(0, .90F, axis) * smooth(0, .58F, back);
                 if (anchored) p.fade *= smooth(0, .90F, axis);
                 if (!anchored) p.radius *= .35F + .65F * smooth(0, .35F, (float) (s / length));
-            } else if (rain) {
-                float tail = smooth(0, (float)Math.min(3.2, length*.70), (float)s);
-                p.radius *= .09F + .91F*tail;
-                p.fade *= tail;
             } else if (comet) {
                 float u = (float) (s / length);
                 p.radius *= .98F * (float) Math.pow(u, .72);
@@ -252,7 +310,7 @@ final class KiStream {
             laserBody(rows[0], rows[last], width, palette);
             return;
         }
-        if (wave || laser || rain) GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        if (wave || laser) GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
         float core = wave ? .48F : comet ? .26F : .57F;
         for (int side = -1; side <= 1; side += 2) {
             for (int layer = 0; layer < 4; layer++) {

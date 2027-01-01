@@ -74,7 +74,7 @@ public final class Skill {
 
     /** Portion of a windup before the visible energy reaches the hands, in ticks. */
     public int chargeDelay() {
-        if (this == SkillRegistry.KI_RAIN) return 5;
+        if (this == SkillRegistry.KI_RAIN) return 8;
         if (spiral()) return 10;
         if (this == SkillRegistry.FINAL_FLASH) return 20;
         if (this == SkillRegistry.GALICK_GUN || this == SkillRegistry.MASENKO) return 4;

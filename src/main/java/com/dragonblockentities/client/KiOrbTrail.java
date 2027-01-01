@@ -49,11 +49,7 @@ final class KiOrbTrail {
 
     /** Walk backward to clip the oldest segment, then emit the surviving points tail first. */
     void append(KiStream stream, double hx, double hy, double hz, float radius) {
-        append(stream, hx, hy, hz, radius, false);
-    }
-
-    void append(KiStream stream, double hx, double hy, double hz, float radius, boolean rain) {
-        double limit = rain ? Math.min(10, 4.5 * speed) : radius * Math.min(4, 3 * speed);
+        double limit = radius * Math.min(4, 3 * speed);
         if (count < 2 || limit < .75 * radius) return;
         double px = hx, py = hy, pz = hz;
         int oldest = newest;

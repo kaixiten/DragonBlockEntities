@@ -201,7 +201,7 @@ public final class SkillRegistry {
     /** A single paid cast. Damage and cooldown are per fan and per cast, respectively. */
     public static final Skill KI_RAIN = add(new Skill(
         40, "Stardust Rain", SkillCategory.RANGED, "ki_rain", 28, 50, 200,
-        1.2D, 6, 2, 3, 6, 10F, 40F, .30F, 2.55F, false, false, "barrage"));
+        1.2D, 6, 2, 3, 1, 10F, 40F, .30F, 2.55F, true, false, "power"));
 
     public static Skill byId(int id) {
         return id >= 0 && id < BY_ID.length ? BY_ID[id] : null;

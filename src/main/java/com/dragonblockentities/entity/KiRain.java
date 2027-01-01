@@ -5,15 +5,47 @@ import com.dragonblockentities.skill.SkillRegistry;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.util.Vec3;
 
-/** One fixed aim, three staggered fans. Each fan can hit several distinct
+/** One overhead release with three layers. Each layer can hit several distinct
  * opponents, but a large body or barrier never pays for overlapping lanes. */
-final class KiRain {
+public final class KiRain {
+    // Relative to the standing height. The charge renderer meets this point at release.
+    public static final float HEIGHT = 1.205F;
+    public static final float REACH = .433F;
     static final int BLUE = 0x199BFF;
     static final int LANES = 7;
     private final int[] contacts = new int[LANES];
     private int hits;
 
     private KiRain() {}
+
+    /** Client tick history, independent of frame rate and camera culling.
+     * A discontinuity such as a teleport must never draw a beam across the map. */
+    public static final class Trace {
+        private static final int SIZE = 16;
+        private final double[] x = new double[SIZE], y = new double[SIZE], z = new double[SIZE];
+        private int next, count;
+
+        public int size() { return count; }
+        private int offset(int i) { return (next - count + i) & (SIZE-1); }
+        public double x(int i) { return x[offset(i)]; }
+        public double y(int i) { return y[offset(i)]; }
+        public double z(int i) { return z[offset(i)]; }
+
+        public void observe(double px, double py, double pz) {
+            if (!Double.isFinite(px + py + pz)) { count = 0; return; }
+            if (count != 0) {
+                double dx = px - x(count-1), dy = py - y(count-1), dz = pz - z(count-1);
+                double step = dx*dx + dy*dy + dz*dz;
+                if (step < .000004) return;
+                if (step > 64) count = 0;
+            }
+            x[next] = px;
+            y[next] = py;
+            z[next] = pz;
+            next = (next + 1) & (SIZE-1);
+            if (count < SIZE) count++;
+        }
+    }
 
     boolean firstContact(EntityLivingBase target) {
         int id = target.getEntityId();
@@ -27,11 +59,10 @@ final class KiRain {
         Skill skill = SkillRegistry.KI_RAIN;
         EntityLivingBase owner = mob.combatHost == null ? mob : mob.combatHost;
         double angle = Math.toRadians(mob.renderYawOffset);
-        // Local right palm at extension. launchOrigin still sweeps from the chest
-        // to this point so an obstruction next to the caster is not bypassed.
-        double x = mob.posX - mob.height * (.49*Math.sin(angle) + .25*Math.cos(angle));
-        double y = mob.posY + mob.height * .75;
-        double z = mob.posZ + mob.height * (.49*Math.cos(angle) - .25*Math.sin(angle));
+        // The existing chest-to-origin sweep also checks the ceiling above the hands.
+        double x = mob.posX - mob.height * REACH * Math.sin(angle);
+        double y = mob.posY + mob.height * HEIGHT;
+        double z = mob.posZ + mob.height * REACH * Math.cos(angle);
         Vec3 origin = Vec3.createVectorHelper(x, y, z);
         double distance = aim.distanceTo(origin);
         if (!(distance > .1) || !Double.isFinite(distance)) return false;
@@ -44,7 +75,7 @@ final class KiRain {
             bolt.scatter(new Lane(fan, origin, aim, skill.orbSpeed, i, pulse));
             if (mob.worldObj.spawnEntityInWorld(bolt)) fired = true;
         }
-        if (fired) CombatSounds.fire(mob, skill);
+        if (fired && pulse == 1) CombatSounds.fire(mob, skill);
         return fired;
     }
 
@@ -59,18 +90,24 @@ final class KiRain {
             this.fan = fan;
             double dx = aim.xCoord-origin.xCoord, dy = aim.yCoord-origin.yCoord, dz = aim.zCoord-origin.zCoord;
             double d = Math.sqrt(dx*dx + dy*dy + dz*dz);
-            ticks = Math.max(5, (int)Math.ceil(d/speed));
             double flat = Math.hypot(dx, dz);
             double sx = flat > 1e-6 ? dz/flat : 1, sz = flat > 1e-6 ? -dx/flat : 0;
             double ux = dy*sz/d, uy = (dz*sx-dx*sz)/d, uz = -dy*sx/d;
-            // Offset the second and third pulses to either side of the original
-            // lane. Leave a readable way out, even after the target changes course.
+            // The crown goes first, then the middle and the low, wide skirt.
+            // Only the locked plane is shared. No turn toward a moving target.
             double lane = (index - 3) / 3.0;
-            double offset = (pulse - 2) * .24;
-            double width = Math.min(3.9, d*.19) * lane + offset;
-            double arch = 1 - lane*lane;
-            double rise = Math.min(3.6, .13*d) * (.60 + arch*.40 + offset*lane);
-            double sweep = Math.min(3.2, .125*d) * lane;
+            double row = pulse - 2;
+            double phase = (pulse*LANES + index)*2.399963;
+            double width = Math.min(4.25, .22*d) * lane + row*.19;
+            double rise = Math.min(7.8, d*(.174 - .071*row))
+                    * (1 - .28*lane*lane + .071*lane*row + .126*Math.sin(phase));
+            double sweep = Math.min(6.25, d*(.206 + .035*row)) * (lane+.09*Math.cos(phase));
+            // Bound each flight chord by the vanilla velocity packet limit, even
+            // when aiming steeply up or down. Orthogonal basis: aim, side, up.
+            double lateral = Math.abs(width) + 4*Math.abs(sweep);
+            double peak = Math.sqrt(d*d + lateral*lateral + 16*rise*rise);
+            double flight = d / (speed * (1 + .146*Math.sin(phase+.72)));
+            ticks = Math.max(5, (int)Math.ceil(Math.max(flight, peak/3.85)));
             double bend = 4.0 / (ticks*ticks);
             ax = (sx*sweep + ux*rise)*bend;
             ay = uy*rise*bend;

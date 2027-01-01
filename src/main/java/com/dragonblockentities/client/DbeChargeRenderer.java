@@ -11,6 +11,7 @@ import javax.vecmath.Vector3f;
 import javax.vecmath.Vector4f;
 
 import com.dragonblockentities.entity.DbeMobEntity;
+import com.dragonblockentities.entity.KiRain;
 import com.dragonblockentities.skill.KiColor;
 import com.dragonblockentities.skill.Skill;
 import com.dragonblockentities.skill.SkillRegistry;
@@ -160,13 +161,20 @@ public final class DbeChargeRenderer {
         }
         Skill skill = mob.chargingKiSkill();
         if (rain || skill == SkillRegistry.KI_RAIN && mob.isChargeVisualActive()) {
-            Vector4f palm = palm(RIGHT, .25F);
-            if (palm == null) return;
+            Vector4f right = palm(RIGHT, 0);
+            Vector4f left = palm(LEFT, 0);
+            float[] scale = mob.currentScale();
+            float sy = scale.length < 3 ? scale[0] : scale[1];
+            float sz = scale.length < 3 ? scale[0] : scale[2];
+            float height = mob.height * KiRain.HEIGHT / Math.max(.001F, sy)
+                    + DbeGeoModel.modelMinY(BattleWear.model(mob)) / 16F;
+            float reach = mob.height * KiRain.REACH / Math.max(.001F, sz);
+            if (right == null) right = new Vector4f(.22F, height-.37F, .125F-reach, 1);
+            if (left == null) left = new Vector4f(-.22F, height-.37F, .125F-reach, 1);
+            int windup = SkillRegistry.KI_RAIN.castTicks;
+            float at = rain ? windup + mob.kiReleaseAge() + partial : windup * mob.castProgress(partial);
             try (KiRenderState ignored = new KiRenderState()) {
-                GL11.glTranslatef(palm.x, palm.y, palm.z);
-                unrotate(mob, bodyYaw);
-                KiRainFx.core(rain ? 1 : mob.castProgress(partial), rain ? mob.kiReleaseAge() + partial : -1,
-                        mob.ticksExisted + partial);
+                KiRainFx.draw(right, left, height, reach, bodyYaw, at);
             }
             return;
         }

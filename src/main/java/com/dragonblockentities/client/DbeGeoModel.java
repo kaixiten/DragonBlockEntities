@@ -73,7 +73,7 @@ public class DbeGeoModel<T extends DbeMobEntity> extends AnimatedTickingGeoModel
         Animation direct = model.getAnimation(name);
         if (direct != null && custom) return direct;
         if (KiBarrier.ACTION.equals(name)) return TechniquePoses.BARRIER;
-        if ("ki_rain".equals(name)) return TechniquePoses.RAIN;
+        if ("ki_rain".equals(name)) return mob.flyingPose() ? TechniquePoses.RAIN_AIR : TechniquePoses.RAIN;
         if ("wolf_fang".equals(name)) return WolfFangMotion.get(mob.flyingPose());
         if (direct != null && ("walk".equals(name) || "run".equals(name) || "jump".equals(name)))
             return fittedStride(mob, name, direct);

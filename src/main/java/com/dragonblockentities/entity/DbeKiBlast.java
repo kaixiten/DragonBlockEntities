@@ -48,6 +48,9 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
     private float knockback = 0.4F;
     private static final byte RAIN = 2;
     private KiRain.Lane lane;
+    private KiRain.Trace rainTrace;
+
+    public KiRain.Trace rainTrace() { return rainTrace; }
 
     void scatter(KiRain.Lane path) {
         lane = path;
@@ -306,6 +309,7 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
         super.onUpdate();
         if (worldObj.isRemote) {
             if (inClash()) {
+                rainTrace = null;
                 Vec3 next = readPush();
                 lastPush = currentPush == null ? next : currentPush;
                 previousShell = currentShell == 0 ? visualSize() : currentShell;
@@ -324,6 +328,12 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
                 return;
             }
             lastPush = currentPush = null;
+            if (isRain()) {
+                // A long curved trail can still be visible when the tip leaves the frame.
+                ignoreFrustumCheck = true;
+                if (rainTrace == null) rainTrace = new KiRain.Trace();
+                rainTrace.observe(posX, posY, posZ);
+            }
             // 客户端：按同步来的速度外推（和原版箭一个套路），服务端的校正包会随时拉回来。
             // 只做位移，不做碰撞/伤害。
             setPosition(posX + motionX, posY + motionY, posZ + motionZ);
@@ -399,7 +409,8 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
                 KiImpulse.apply(hit.victim,direction,speed,speed*.24,false);
             }
         }
-        DbeKiImpact.spawn(worldObj, hit.point, Math.max(.55F, visualSize() * (isSpirit() ? 1.65F : 1.15F)), outerRgb(),
+        if (isRain()) DbeKiImpact.rain(worldObj, hit.point, Vec3.createVectorHelper(-motionX, -motionY, -motionZ), false);
+        else DbeKiImpact.spawn(worldObj, hit.point, Math.max(.55F, visualSize() * (isSpirit() ? 1.65F : 1.15F)), outerRgb(),
                 isDisc() ? DbeKiImpact.CUT : barrage ? DbeKiImpact.VOLLEY
                         : isSpirit() || heavy ? DbeKiImpact.NOVA : DbeKiImpact.KI);
         worldObj.playSoundAtEntity(this, "jinryuudragonbc:DBC3.force", barrage ? .08F : .8F, 1.05F + rand.nextFloat() * .15F);
