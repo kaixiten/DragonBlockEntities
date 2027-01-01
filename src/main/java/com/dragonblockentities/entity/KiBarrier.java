@@ -96,7 +96,7 @@ public final class KiBarrier {
         }
         Vec3 point = Vec3.createVectorHelper(attacker.posX, attacker.posY + attacker.height * .67, attacker.posZ);
         Vec3 travel = Vec3.createVectorHelper(body.posX - attacker.posX, 0, body.posZ - attacker.posZ);
-        receive(body, attacker, point, travel, power, false);
+        receive(body, attacker, point, travel, power, false, false);
         return true;
     }
 
@@ -105,12 +105,12 @@ public final class KiBarrier {
         if (!brace(body, caster)) return false;
         Vec3 point = shot instanceof DbeKiWave ? ((DbeKiWave)shot).head() :
                 Vec3.createVectorHelper(shot.posX, shot.posY, shot.posZ);
-        receive(body, caster, point, travel, power, beam);
+        receive(body, caster, point, travel, power, beam, shot instanceof DbeKiBlast && ((DbeKiBlast)shot).isRain());
         return true;
     }
 
     private static void receive(EntityLivingBase body, EntityLivingBase caster, Vec3 point,
-                                Vec3 travel, double power, boolean beam) {
+                                Vec3 travel, double power, boolean beam, boolean rain) {
         DbeMobEntity mob = PlayerMelee.driver(body);
         KiBarrier shield = mob.barrier;
         shield.left -= power;
@@ -122,7 +122,8 @@ public final class KiBarrier {
         normal = normal.normalize();
         double r = radius(body.height);
         Vec3 rim = center.addVector(normal.xCoord*r, normal.yCoord*r, normal.zCoord*r);
-        DbeKiImpact.spawn(body.worldObj, rim, beam ? 1.1F : .68F, 0x91FFA4, DbeKiImpact.VOLLEY);
+        if (rain) DbeKiImpact.rain(body.worldObj, rim, normal, true);
+        else DbeKiImpact.spawn(body.worldObj, rim, beam ? 1.1F : .68F, 0x91FFA4, DbeKiImpact.VOLLEY);
         if (shield.left <= 0) {
             shield.shatter(body);
             mob.cancelAction();

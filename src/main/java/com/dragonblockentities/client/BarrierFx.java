@@ -34,7 +34,9 @@ final class BarrierFx {
     static void shell(float radius, float age, float strength, double dx, double dy, double dz) {
         float grow = Math.min(1, age / 4);
         float life = Math.min(1, (KiBarrier.DURATION - age) / 4);
-        float scale = radius * (.56f + .44f * grow * (2 - grow)) * (.91f + .09f * life);
+        // A fast shot can reach the rim during the opening animation. Once the
+        // shield has taken a hit, keep the visible edge on the collision sphere.
+        float scale = strength < 1 ? radius : radius * (.56f + .44f * grow * (2 - grow)) * (.91f + .09f * life);
         double distance = Math.sqrt(dx*dx + dy*dy + dz*dz);
         GL11.glRotated(Math.toDegrees(Math.atan2(dx, dz)), 0, 1, 0);
         GL11.glRotated(-Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))), 1, 0, 0);
