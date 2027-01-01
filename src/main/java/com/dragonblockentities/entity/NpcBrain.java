@@ -23,7 +23,11 @@ public final class NpcBrain {
 
     void stopCombat() {
         setTarget(null);
-        if (!mob.reaction.staggered()) mob.interruptForHit();
+        // A host may acquire its first target *after* a projectile raised the
+        // shield. Reset pursuit without canceling that target-independent guard.
+        // Detaching the host still explicitly interrupts all actions.
+        boolean braced = mob.combatHost != null && KiBarrier.remaining(mob) > 0;
+        if (!mob.reaction.staggered() && !braced) mob.interruptForHit();
         state = State.IDLE;
     }
 
