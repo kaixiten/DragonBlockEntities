@@ -30,6 +30,7 @@ public class ClientProxy extends CommonProxy implements IResourceManagerReloadLi
     public void preInit(FMLPreInitializationEvent event) {
         super.preInit(event);
         DbeRenderers.register();
+        cpw.mods.fml.common.FMLCommonHandler.instance().bus().register(new com.dragonblockentities.client.SkinTexture.Frames());
     }
 
     /** 沙盒预览：在**客户端世界**生成实体，完全不走网络同步 */

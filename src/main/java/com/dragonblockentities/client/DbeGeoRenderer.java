@@ -58,6 +58,11 @@ public class DbeGeoRenderer<T extends DbeMobEntity> extends GeoEntityRenderer<T>
      * cancellable (a listener may veto the render), {@code Post} runs after the model.</p>
      */
     @Override
+    protected void bindModelTexture(net.minecraft.util.ResourceLocation key) {
+        StockTexture.bind(Minecraft.getMinecraft().getTextureManager(), key);
+    }
+
+    @Override
     public void doRender(Entity entity, double x, double y, double z, float yaw, float partialTicks) {
         if (!(entity instanceof EntityLivingBase)) {
             super.doRender(entity, x, y, z, yaw, partialTicks);

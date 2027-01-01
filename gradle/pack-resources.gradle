@@ -1,0 +1,79 @@
+// Generate runtime indices without modifying the source artwork.
+def stockAssets = { String dir, String suffix ->
+    def result = new TreeMap<String, File>()
+    def prefix = 'assets/dragonblockentities/' + dir + '/'
+    ['src/main/resources', 'models/resources'].each { root ->
+        fileTree(root).matching { include prefix + '**/*' + suffix }.visit { item ->
+            if (!item.directory && result.put(item.relativePath.pathString, item.file) != null)
+                throw new GradleException('Duplicate DBE resource ' + item.relativePath.pathString)
+        }
+    }
+    result
+}
+def stockImages = stockAssets('textures', '.png')
+def stockAnimations = stockAssets('animations', '.animation.json')
+def textureTool = sourceSets.create('texturePacker') { java.srcDir 'tools/texture-pack' }
+tasks.named('compileTexturePackerJava', JavaCompile) {
+    options.compilerArgs += ['-proc:none']
+    options.encoding = 'UTF-8'
+}
+def packedRoot = layout.buildDirectory.dir('generated/dbe-textures').get().asFile
+def packTextures = tasks.register('packDbeTextures', JavaExec) {
+    dependsOn textureTool.classesTaskName
+    inputs.files(stockImages.values())
+    inputs.property('textureKeys', stockImages.keySet().toList())
+    outputs.dir(packedRoot)
+    classpath = textureTool.output.classesDirs
+    mainClass.set('com.dragonblockentities.tools.TexturePacker')
+    maxHeapSize = '512m'
+    jvmArgs '-Xms64m', '-Djava.awt.headless=true', '-Djava.util.concurrent.ForkJoinPool.common.parallelism=3'
+    def paths = new File(temporaryDir, 'sources.tsv')
+    args paths.absolutePath, packedRoot.absolutePath
+    doFirst {
+        paths.withWriter('UTF-8') { out ->
+            stockImages.each { name, source -> out.writeLine(name + '\t' + source.absolutePath) }
+        }
+    }
+}
+
+// Standalone build tool. The stock files remain available at their original paths.
+def indexTool = sourceSets.create('animationIndexer') { java.srcDir 'tools/animation-index' }
+dependencies { animationIndexerImplementation 'com.google.code.gson:gson:2.2.4' }
+tasks.named('compileAnimationIndexerJava', JavaCompile) {
+    options.compilerArgs += ['-proc:none']
+    options.encoding = 'UTF-8'
+}
+def indexRoot = layout.buildDirectory.dir('generated/dbe-animations').get().asFile
+def indexAnimations = tasks.register('indexDbeAnimations', JavaExec) {
+    dependsOn indexTool.classesTaskName
+    inputs.files(stockAnimations.values())
+    inputs.property('animationKeys', stockAnimations.keySet().toList())
+    outputs.dir(indexRoot)
+    classpath = indexTool.runtimeClasspath
+    mainClass.set('com.dragonblockentities.tools.AnimationIndexWriter')
+    maxHeapSize = '256m'
+    jvmArgs '-Xms32m', '-XX:+UseSerialGC'
+    def paths = new File(temporaryDir, 'sources.tsv')
+    args paths.absolutePath, new File(indexRoot, 'META-INF/dragonblockentities/animations.idx').absolutePath
+    doFirst {
+        paths.withWriter('UTF-8') { out ->
+            stockAnimations.each { name, source ->
+                out.writeLine(name.substring('assets/dragonblockentities/'.length()) + '\t' + source.absolutePath)
+            }
+        }
+    }
+}
+
+tasks.named('processResources') {
+    includeEmptyDirs = false
+    from(packTextures)
+    from(indexAnimations) { include 'META-INF/dragonblockentities/animations.idx' }
+    eachFile { entry ->
+        if (entry.file.toPath().startsWith(packedRoot.toPath())) {
+            if (!stockImages.containsKey(entry.path) && entry.path != 'META-INF/dragonblockentities/textures.idx')
+                entry.exclude()
+        } else if (stockImages.containsKey(entry.path)) {
+            entry.exclude()
+        }
+    }
+}
