@@ -285,7 +285,8 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         int beat = EntitySync.linkedBeat(frame);
         if (beat == 0 || beat >= LINKED.length || !action.equals(ActionIds.name(EntitySync.clip(frame)))) return null;
         if ("recover".equals(action)) return beat == 2 ? "pair_reply_2" : beat == 7 ? "pair_reply_7" : null;
-        return LINKED[beat];
+        // A shorter route still ends with a full follow-through, never a mid-chain jab.
+        return FighterCombo.finisher(action) ? LINKED[LINKED.length - 1] : LINKED[beat];
     }
 
     boolean startAction(String animationName, int ticks, int linkedBeat) {
@@ -2419,7 +2420,7 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         }
         if (reversal && landed && !strike.blocked) mind.connected(target);
         else if (player != null && strike.resisted && FighterCombo.finisher(getCurrentAction())) {
-            // End the string, without forcing a launch on a much stronger opponent.
+            // A resisted standalone ender cannot borrow a completed chain.
             duel.resisted(player);
         }
         else if (player != null && !landed) duel.checkedPunch(player, strike.blocked);

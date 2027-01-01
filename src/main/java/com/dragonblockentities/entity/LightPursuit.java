@@ -109,14 +109,20 @@ final class LightPursuit {
         z = p.posZ;
         grounded = !mob.air.active() && !mob.isFlightActive();
         launchY = mob.posY;
-        double distance = Math.max(.1, Math.hypot(x - mob.posX, z - mob.posZ));
-        dx = (x - mob.posX) / distance;
-        dz = (z - mob.posZ) / distance;
+        double distance = Math.hypot(x - mob.posX, z - mob.posZ);
+        if (distance < .1) {
+            double facing = Math.toRadians(mob.rotationYaw);
+            dx = -Math.sin(facing);
+            dz = Math.cos(facing);
+        } else {
+            dx = (x - mob.posX) / distance;
+            dz = (z - mob.posZ) / distance;
+        }
         previous = 0;
         lastSide = 0;
         lastHeight = p.posY;
         stillTicks = 0;
-        minimum = KickLaunch.turbo(p) ? 10 : 15;
+        minimum = KickLaunch.turbo(p) || earned && AerialCombat.playerFlying(p) ? 10 : 15;
     }
 
     boolean behind(EntityPlayer p) {

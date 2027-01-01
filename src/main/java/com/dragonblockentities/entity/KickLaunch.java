@@ -5,11 +5,11 @@ import net.minecraft.entity.player.EntityPlayer;
 
 /** A single finishing kick. Only the attacker keeps state, never a player tick hook. */
 final class KickLaunch {
-    private static final double TURBO_TRAVEL = 10.3;
+    private static final double BRAKED_TRAVEL = 10.3;
     private final DbeMobEntity mob;
     private double originX, originZ, dirX, dirZ, advanced;
     private int targetId, started, lastStep;
-    private boolean braking;
+    private boolean braking, flightCarry;
 
     KickLaunch(DbeMobEntity mob) { this.mob = mob; }
 
@@ -20,36 +20,48 @@ final class KickLaunch {
     void begin(EntityPlayer p) { begin(p, .04); }
 
     void beginCombo(EntityPlayer p, boolean earned) {
-        if (!earned || AerialCombat.playerFlying(p)) {
+        if (!earned) {
             begin(p);
             return;
         }
-        // Set a launch floor, independent of vanilla recoil, gear and the
-        // downward velocity sample from the last step. Never stack a second kick.
+        // Enders set a velocity floor, never an extra additive hit. The skill
+        // combo can also end in a descending hammer or a rising uppercut.
         String move = mob.getCurrentAction();
-        boolean rising = "pair_launch".equals(move);
-        boolean drive = "pair_finish_drive".equals(move);
-        double rise = rising ? .74 : drive ? .60 : .68;
-        begin(p, Math.max(0, rise - p.motionY), rising ? 2.64 : drive ? 2.96 : 2.80);
+        boolean flying = AerialCombat.playerFlying(p);
+        boolean rising = "pair_launch".equals(move) || "uppercut".equals(move);
+        boolean drive = "pair_finish_drive".equals(move) || "push_kick".equals(move);
+        boolean hammer = "air_hammer".equals(move);
+        double vertical = hammer ? Math.min(0, -.75 - p.motionY)
+                : Math.max(0, (rising ? .74 : flying ? .09 : drive ? .60 : .68) - p.motionY);
+        begin(p, vertical, flying ? 3.14 : rising ? 2.64 : drive ? 2.96 : 2.80, true);
     }
 
-    void begin(EntityPlayer p, double lift) { begin(p, lift, 3.14); }
+    void begin(EntityPlayer p, double lift) { begin(p, lift, 3.14, false); }
 
-    private void begin(EntityPlayer p, double lift, double speed) {
-        braking = false;
+    private void begin(EntityPlayer p, double lift, double speed, boolean combo) {
+        braking = flightCarry = false;
         if (!CombatRules.canHit(mob, p)) return;
         double x = p.posX - mob.posX, z = p.posZ - mob.posZ;
         double distance = Math.hypot(x, z);
-        if (distance < .1) return;
-        dirX = x / distance;
-        dirZ = z / distance;
+        if (distance < .1) {
+            if (!combo) return;
+            // At exact overlap, the final step can put the centres in either
+            // order. Send the hit along the attacker's facing instead.
+            double facing = Math.toRadians(mob.rotationYaw);
+            dirX = -Math.sin(facing);
+            dirZ = Math.cos(facing);
+        } else {
+            dirX = x / distance;
+            dirZ = z / distance;
+        }
         targetId = p.getEntityId();
         originX = p.posX;
         originZ = p.posZ;
         advanced = 0;
         started = lastStep = mob.ticksExisted;
-        braking = turbo(p);
-        // Ordinary ground recoil coasts for about 15 blocks. Turbo brakes
+        flightCarry = combo && AerialCombat.playerFlying(p);
+        braking = flightCarry || turbo(p);
+        // Ordinary ground recoil coasts for about 15 blocks. Flight and turbo can brake
         // between packets, so deliver its shorter impulse in bounded steps.
         impulse(p, braking ? 3.15 : speed, lift);
     }
@@ -69,7 +81,7 @@ final class KickLaunch {
                 || !(mob.getAttackTarget() instanceof EntityPlayer)) return;
         EntityPlayer p = (EntityPlayer)mob.getAttackTarget();
         if (p.getEntityId() != targetId || p.hurtResistantTime <= 0 || !CombatRules.canHit(mob, p)
-                || !mob.canEntityBeSeen(p) || !turbo(p)) return;
+                || !mob.canEntityBeSeen(p) || !(flightCarry ? AerialCombat.playerFlying(p) : turbo(p))) return;
         double x = p.posX - originX, z = p.posZ - originZ;
         double along = x * dirX + z * dirZ;
         double moved = along - advanced;
@@ -77,7 +89,7 @@ final class KickLaunch {
         // or teleport ends the impulse. There is no extra damage or teleport.
         if (moved < -.05 || moved > 3.85 || Math.abs(x * dirZ - z * dirX) > .85) return;
         if (moved < .02) { braking = true; return; }
-        double left = TURBO_TRAVEL - along;
+        double left = BRAKED_TRAVEL - along;
         if (left < .05 || moved < 1.2 || !mob.worldObj.getCollidingBoundingBoxes(p,
                 p.boundingBox.getOffsetBoundingBox(dirX * .18, 0, dirZ * .18)).isEmpty()) return;
         advanced = along;

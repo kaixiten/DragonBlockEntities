@@ -158,6 +158,12 @@ final class HitResponse {
                 if (restore != null) restore.run();
             }
             react.linkVictim = -1;
+            // A DBC guard can allow chip damage without firing a custom
+            // parry event. That contact must not advance or launch the string.
+            // A technique may still read a guarding opponent and wind up
+            // a guard-breaker. Check the guard again on its final impact.
+            if (guarding && (source.performingPair() || !light && source.skillExecutor().inPlayerCombo()))
+                blocked = true;
             if (blocked) source.duel.read.parried(player);
             double after = CombatRules.vitality(player);
             if (!blocked && !guarding && after < before) {
@@ -165,8 +171,8 @@ final class HitResponse {
                 source.ki.landedMelee();
                 if (!player.isEntityAlive()) return accepted;
                 boolean ender = FighterCombo.finisher(source.getCurrentAction());
-                boolean earnedLaunch = ender && source.duel.completedTen(player);
-                double scale = casting ? 0 : !light && (!ender || earnedLaunch) ? 1
+                boolean earnedLaunch = ender && source.duel.completedChain(player);
+                double scale = earnedLaunch ? 1 : casting ? 0 : !light && !ender ? 1
                         : PlayerMelee.lightImpact(player, source, false, before - after, PlayerMelee.maxVitality(player, before));
                 // Keep the lead blows compact. No accumulating vertical pop or flight drift.
                 if (light && source.performingPair()) scale = Math.min(scale, .42);

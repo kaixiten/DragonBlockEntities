@@ -3,36 +3,27 @@ package com.dragonblockentities.entity;
 import net.minecraft.entity.player.EntityPlayer;
 
 /**
- * An exchange has one opener, two reply gaps and exactly one finisher.
- * Choose on confirmed contact, not while probing whether a move can start.
- * All clips share a guard pose and the same authored contact frame.
+ * Pick once, on the first confirmed hit. Each route owns its last blow.
+ * The opener may be a planted jab, which still consumes the first beat.
  */
 enum FighterCombo {
     INSIDE("pair_straights", "pair_hook_cross", "pair_knee",
-           "pair_body_hook", "pair_roundhouse", "pair_backfist", "pair_power", "pair_low_kick",
-           "pair_hook_cross", "pair_body_hook", "pair_launch"),
+           "pair_body_hook", "pair_roundhouse", "pair_launch"),
     FLANK("pair_straights", "pair_hook_cross", "pair_low_kick",
-          "pair_backfist", "pair_side_kick", "pair_body_hook", "pair_power", "pair_knee",
-          "pair_roundhouse", "pair_straights", "pair_finish_drive"),
+          "pair_backfist", "pair_side_kick", "pair_body_hook", "pair_finish_drive"),
     PRESSURE("pair_straights", "pair_hook_cross", "pair_roundhouse",
              "pair_power", "pair_low_kick", "pair_backfist", "pair_knee", "pair_body_hook",
              "pair_straights", "pair_power", "pair_finish_kick"),
-    COUNTER("pair_straights", "pair_hook_cross", "pair_body_hook",
-            "pair_low_kick", "pair_power", "pair_knee", "pair_straights", "pair_side_kick",
-            "pair_backfist", "pair_hook_cross", "pair_launch"),
-    AIR("pair_straights", "pair_hook_cross", "pair_side_kick",
-        "pair_knee", "pair_power", "pair_roundhouse", "pair_body_hook", "pair_backfist",
-        "pair_hook_cross", "pair_knee", "pair_finish_drive"),
+    COUNTER("pair_straights", "pair_hook_cross", "pair_low_kick", "pair_launch"),
+    AIR("pair_straights", "pair_hook_cross", "pair_side_kick", "pair_knee", "pair_finish_drive"),
     AIR_TURN("pair_straights", "pair_hook_cross", "pair_knee",
-             "pair_side_kick", "pair_backfist", "pair_body_hook", "pair_power", "pair_roundhouse",
-             "pair_straights", "pair_hook_cross", "pair_finish_kick");
+             "pair_side_kick", "pair_backfist", "pair_body_hook", "pair_power", "pair_finish_kick");
 
-    static final int LENGTH = 11;
     private final String[] strikes;
 
     FighterCombo(String... strikes) { this.strikes = strikes; }
 
-    String move(int index) { return index < strikes.length ? strikes[index] : null; }
+    String move(int index) { return index >= 0 && index < strikes.length ? strikes[index] : null; }
 
     static boolean finisher(String move) {
         return "pair_launch".equals(move) || "pair_finish_kick".equals(move) || "pair_finish_drive".equals(move);

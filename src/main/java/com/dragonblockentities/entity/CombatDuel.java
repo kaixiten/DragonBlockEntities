@@ -41,7 +41,7 @@ final class CombatDuel {
     }
 
     private final DbeMobEntity mob;
-    private int opponent = -1, since, lastJab, jabs, lightMoves, rangedTicks, lastMove;
+    private int opponent = -1, since, lastJab, jabs, rangedTicks, lastMove;
     private boolean linkedLight;
     private static final int HIGH_TARGET_TICKS = 12;
     private int highTicks, nextGroundStep;
@@ -450,7 +450,7 @@ final class CombatDuel {
     boolean driveOpening(EntityPlayer p) {
         // A drive has a five-tick tell. Reserve those ticks for the original
         // striker when the target moves outside normal punch range.
-        boolean link = jabs == 1 && lightMoves == 1 && !p.capabilities.disableDamage
+        boolean link = jabs == 1 && !p.capabilities.disableDamage
                 && window(p).attacker == mob.getEntityId() && mob.ticksExisted - lastJab >= 5;
         if (!mob.mind.wantsPursuit() || (!open(p) && !link) || closingIn() || PlayerRead.blocking(p)
                 || p.getEntityId() != opponent || launch.pursuing() || launch.kicking()) return false;
@@ -610,7 +610,7 @@ final class CombatDuel {
                 recover(p, 14);
                 return;
             }
-            boolean complete = FighterCombo.finisher(mob.getCurrentAction()) && completedTen(p);
+            boolean complete = completedChain(p);
             exchanged = true;
             mob.mind.connected(p);
             jabs = 0;
@@ -644,10 +644,8 @@ final class CombatDuel {
         }
         exchanged = true;
         mob.mind.connected(target);
-        if (jabs == 0) lightMoves = 0;
         boolean pair = mob.performingPair();
         linkedLight = pair;
-        lightMoves++;
         if (target instanceof EntityPlayer) {
             EntityPlayer p = (EntityPlayer)target;
             // A planted approach jab can also open the chain. Decide only
@@ -680,7 +678,7 @@ final class CombatDuel {
     // Five real hits earn the old defensive read. Wait to use it while a
     // clean extension is possible, unless the opponent actually fights back.
     boolean pressingString(EntityLivingBase target) {
-        if (!(target instanceof EntityPlayer) || !linkedLight || jabs < 5 || lightMoves >= FighterCombo.LENGTH
+        if (!(target instanceof EntityPlayer) || !linkedLight || jabs < 5 || scheduledMove(jabs) == null
                 || !fighterChain() || opponent != target.getEntityId() || target.isSwingInProgress
                 || mob.isSkillSuppressed() || mob.mind.holdsBack()) return false;
         EntityPlayer p = (EntityPlayer)target;
@@ -692,14 +690,17 @@ final class CombatDuel {
     // Only confirmed hits advance the visual string. This also handles a
     // planted approach jab in place of the normal first punch.
     int linkedBeat(EntityPlayer p) {
-        return opponent == p.getEntityId() && jabs > 0 && jabs < FighterCombo.LENGTH
-                && lightMoves == jabs && fighterChain() ? jabs : 0;
+        return opponent == p.getEntityId() && jabs > 0 && scheduledMove(jabs) != null
+                && fighterChain() ? jabs : 0;
     }
 
     String pairAction(EntityPlayer p) {
         if (mob.getProfile().role.ordinary()) return null;
         if (opponent != p.getEntityId() || !keepPunching(p)) return null;
-        int moves = jabs == 0 ? 0 : lightMoves;
+        return scheduledMove(jabs);
+    }
+
+    private String scheduledMove(int moves) {
         if (!fighterChain()) return moves < PAIRS.length ? PAIRS[moves] : null;
         return (combo == null ? FighterCombo.INSIDE : combo).move(moves);
     }
@@ -724,12 +725,15 @@ final class CombatDuel {
     }
 
     boolean finishingLight(EntityPlayer p) {
-        return opponent == p.getEntityId() && jabs > 0 && lightMoves == (fighterChain() ? FighterCombo.LENGTH : PAIRS.length) - 1;
+        return opponent == p.getEntityId() && jabs > 0
+                && FighterCombo.finisher(scheduledMove(jabs));
     }
 
-    boolean completedTen(EntityPlayer p) {
-        return opponent == p.getEntityId() && linkedLight && jabs == FighterCombo.LENGTH - 1 && lightMoves == jabs
-            && fighterChain() && ownsExchange(p);
+    // Use the same predicate during damage resolution and after a confirmed hit.
+    // A standalone kick, a borrowed opener or a previous target cannot earn a launch.
+    boolean completedChain(EntityPlayer p) {
+        return linkedLight && mob.getAttackTarget() == p && finishingLight(p)
+                && mob.getCurrentAction().equals(scheduledMove(jabs)) && ownsExchange(p);
     }
 
     // Stick to ordinary attacks against a neutral opponent. Keep contextual

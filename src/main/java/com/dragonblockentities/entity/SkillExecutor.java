@@ -920,11 +920,11 @@ public final class SkillExecutor {
                 mob.duel.launch.begin((EntityPlayer)target, "uppercut".equals(mob.getCurrentAction()));
         }
         boolean kickEnd = finisher && "turn_kick".equals(mob.getCurrentAction());
-        if (after < before && !strike.blocked && (kickEnd || "power_punch".equals(mob.getCurrentAction()) || "push_kick".equals(mob.getCurrentAction())))
+        if (after < before && !strike.blocked && (finisher || "power_punch".equals(mob.getCurrentAction()) || "push_kick".equals(mob.getCurrentAction())))
             mob.duel.knockedBack();
         boolean push = "push_kick".equals(mob.getCurrentAction());
-        if (playerMove && after < before && !strike.blocked && (kickEnd || push)) {
-            mob.kickLaunch.begin((EntityPlayer)target);
+        if (playerMove && after < before && !strike.blocked && (finisher || push)) {
+            mob.kickLaunch.beginCombo((EntityPlayer)target, finisher);
         } else if (hit && !strike.blocked && (skill == SkillRegistry.UPPERCUT || skill == SkillRegistry.PUSH_KICK)) {
             boolean rising = skill == SkillRegistry.UPPERCUT;
             if (target instanceof DbeMobEntity) {
