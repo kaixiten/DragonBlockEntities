@@ -77,6 +77,8 @@ public class ClientProxy extends CommonProxy implements IResourceManagerReloadLi
         MinecraftForge.EVENT_BUS.register(new DbeSpiritMoteRenderer());
         com.dragonblockentities.client.PlayerFlightAura.register();
         MinecraftForge.EVENT_BUS.register(new com.dragonblockentities.client.FormEffects());
+        com.dragonblockentities.client.CounterHud counter = new com.dragonblockentities.client.CounterHud();
+        cpw.mods.fml.common.FMLCommonHandler.instance().bus().register(counter);
         ThrowOrbit orbit = new ThrowOrbit();
         MinecraftForge.EVENT_BUS.register(orbit);
         cpw.mods.fml.common.FMLCommonHandler.instance().bus().register(orbit);
