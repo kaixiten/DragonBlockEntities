@@ -43,6 +43,7 @@ final class KiAbsorption {
         Vec3 end=from.addVector(velocity.xCoord*4,velocity.yCoord*4,velocity.zCoord*4);
         KiContact future=KiContact.predict(shot,caster,from,end,radius);
         if (future==null || future.victim==null) return;
+        if (KiBarrier.brace(future.victim, caster)) return;
         DbeMobEntity mob=receiver(future.victim,caster);
         if (mob==null || mob.powers.trait()!=FighterPowers.Trait.PALM
                 || mob.isActionLocked() || mob.isCasting() || mob.strikeCommitted() || mob.grab.held()
@@ -61,8 +62,14 @@ final class KiAbsorption {
                         double power,int color,float radius,boolean beam,boolean disc) {
         if (body==null || shot.worldObj.isRemote || shot.isDead || !(power>0) || !Double.isFinite(power)
                 || !Float.isFinite(radius) || !(travel.lengthVector()>.0001)) return false;
+        if (shot.getEntityData().getBoolean(DRAINED)) return false;
+        if (KiBarrier.block(shot, caster, body, travel, power, beam)) {
+            shot.getEntityData().setBoolean(DRAINED, true);
+            shot.setDead();
+            return true;
+        }
         DbeMobEntity mob=receiver(body,caster);
-        if (mob==null || !ready(mob,body,travel) || shot.getEntityData().getBoolean(DRAINED)) return false;
+        if (mob==null || !ready(mob,body,travel)) return false;
         shot.getEntityData().setBoolean(DRAINED,true);
         boolean palm=mob.powers.trait()==FighterPowers.Trait.PALM;
         int duration=DbeKiIntake.begin(shot,caster,body,palm,
@@ -142,6 +149,11 @@ final class KiAbsorption {
         public void contact(LivingAttackEvent event) {
             if (event.entityLiving.worldObj.isRemote || event.ammount<=0) return;
             Entity e=event.source.getSourceOfDamage();
+            if (e instanceof EntityLivingBase && !(event.entityLiving instanceof DbeMobEntity)
+                    && KiBarrier.melee(event.entityLiving, event.source, event.ammount)) {
+                event.setCanceled(true);
+                return;
+            }
             if (e==null || e instanceof EntityLivingBase || e instanceof DbeKiWave || e instanceof DbeKiBlast) return;
             KiRival info=KiRival.read(e,Loader.isModLoaded("customnpcs"));
             if (!attack(info) || Clash.locked(info.caster)) return;

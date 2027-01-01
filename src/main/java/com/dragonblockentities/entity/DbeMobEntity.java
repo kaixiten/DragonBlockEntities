@@ -330,7 +330,10 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
             || isRush(animationName);
         // CN: 近战连段允许覆盖上一段动作锁，否则 combo2 永远起不来。
         // EN: Allow the next melee combo to replace the previous melee action lock.
-        if (stateBit(STATE_ACTION) && actionTicks > 2 && !(meleeAnimation && meleeActionLock)) return false;
+        if (KiBarrier.remaining(this) > 0) {
+            if (!strikeClip(animationName) || worldObj.isRemote) return false;
+            barrier.shatter(combatHost == null ? this : combatHost);
+        } else if (stateBit(STATE_ACTION) && actionTicks > 2 && !(meleeAnimation && meleeActionLock)) return false;
         clearKiRelease();
         this.meleeActionLock = meleeAnimation;
         pendingAction = animationName;
@@ -982,6 +985,7 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
     private final NpcBrain brain = new NpcBrain(this);
     final CounterEnergy counterEnergy = new CounterEnergy();
     final FighterPowers powers = new FighterPowers(this);
+    final KiBarrier barrier = new KiBarrier();
 
     public void tickHostPowers(EntityLivingBase host, boolean killed) {
         if (killed || !host.isEntityAlive()) {
@@ -995,7 +999,8 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
     // A shot can approach a passive host before NPC+ decides to fight. Its
     // unspawned model has no action clock until the Fight task starts.
     public boolean tickIdleIntake() {
-        if (combatHost!=null || !isActionLocked() || !KiAbsorption.ACTION.equals(getCurrentAction())) return false;
+        if (combatHost != null || !isActionLocked() || !(KiAbsorption.ACTION.equals(getCurrentAction())
+                || KiBarrier.ACTION.equals(getCurrentAction()))) return false;
         tickActionClock();
         return true;
     }
@@ -1702,15 +1707,16 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         boolean ready = !reaction.holdingGround() && !reaction.occupied() && scriptedTicks == 0 && !skills.isBusy()
             && !skills.isWaveActive();
         boolean free = ready && !isActionLocked();
+        boolean canPunch = free || ready && KiBarrier.remaining(this) > 0;
         boolean rescuing = brain.state() == NpcBrain.State.RESCUE;
         meleeStance = (brain.state() == NpcBrain.State.MELEE || rescuing) && target != null;
         boolean ordinary = getProfile().role.ordinary();
         boolean autoPair = !ordinary && !rescuing && !isSkillSuppressed() && target instanceof EntityPlayer;
-        if (ready && meleeStance && meleeCooldown <= 0 && autoPair && (free || performingPair() && actionTicks == 1)
+        if (ready && meleeStance && meleeCooldown <= 0 && autoPair && (canPunch || performingPair() && actionTicks == 1)
                 && !evasion.finishPair() && duel.canLinkPair((EntityPlayer)target)) {
             startPunch(target, true);
-        } else if (free && meleeStance && meleeCooldown <= 0) {
-            if (rescuing || TitanBattle.match(this, target) || companion.rescue.followUp(target) != null || !skills.tryMelee(target))
+        } else if (canPunch && meleeStance && meleeCooldown <= 0) {
+            if (!free || rescuing || TitanBattle.match(this, target) || companion.rescue.followUp(target) != null || !skills.tryMelee(target))
                 startPunch(target, autoPair);
         } else if (target == null || TitanBattle.reach(this, target) > 5) {
             meleeComboIndex = 0;
@@ -2077,7 +2083,7 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         if (!(target instanceof EntityLivingBase) || !CombatRules.canHit(this, (EntityLivingBase) target)
                 || worldObj.isRemote || grab.held() || !canEntityBeSeen(target) || skills.isBusy() || skills.isWaveActive()
                 || scriptedTicks > 0 || reaction.holdingGround() || meleeCooldown > 0
-                || isActionLocked() && !(autoPair && performingPair() && actionTicks == 1)
+                || isActionLocked() && KiBarrier.remaining(this) <= 0 && !(autoPair && performingPair() && actionTicks == 1)
                 || TitanBattle.reach(this, target) > (approach ? MovingTarget.JAB_START : MELEE_ENTER_DISTANCE)) return false;
         if (!air.aligned((EntityLivingBase)target)) return false;
         if (target instanceof EntityPlayer && !duel.open((EntityPlayer) target)
@@ -2599,6 +2605,7 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         if (source.getEntity() instanceof DbeMobEntity && squad.friend((DbeMobEntity)source.getEntity())) return false;
         if (companion.party.downed() && source != DamageSource.outOfWorld) return false;
         if (source.getEntity() instanceof EntityPlayer && companion.belongsTo((EntityPlayer) source.getEntity()) && !companion.berserk()) return false;
+        if (!worldObj.isRemote && !vsTitan && KiBarrier.melee(this, source, amount)) return false;
         if (!worldObj.isRemote && amount > 0 && reaction.slipsLight(source)) {
             if (comboContact != null) comboContact.slipped = true;
             return false;

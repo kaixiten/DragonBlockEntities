@@ -118,6 +118,7 @@ public class DbeGeoRenderer<T extends DbeMobEntity> extends GeoEntityRenderer<T>
             if (shade != GL11.GL_SMOOTH) GL11.glShadeModel(GL11.GL_SMOOTH);
             // Gecko overrides Render.doRender(Entity). The living overload draws the vanilla dummy.
             super.doRender((Entity)living, x, y, z, yaw, partialTicks);
+            if (!icon && fighter != null) BarrierFx.draw(fighter, x, y, z, partialTicks);
         } finally {
             if (fighter != null) fighter.renderApproach(previousApproach);
             drawingIcon = previousIcon;

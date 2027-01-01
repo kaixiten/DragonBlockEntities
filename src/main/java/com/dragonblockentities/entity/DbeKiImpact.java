@@ -11,7 +11,7 @@ public final class DbeKiImpact extends Entity {
     public static final byte KI = 0, LIGHT = 1, HEAVY = 2, GUARD = 3, WALL = 4, FLOOR = 5, ROCK = 6;
 
     public static final byte FISTS = 7, CUT = 8, VOLLEY = 9, NOVA = 10;
-    public static final byte SKIP_TELL = 11, SKIP_FIELD = 12;
+    public static final byte SKIP_TELL = 11, SKIP_FIELD = 12, BARRIER_BREAK = 13;
 
     public DbeKiImpact(World world) {
         super(world);

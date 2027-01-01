@@ -38,6 +38,10 @@ final class DbeKiImpactRenderer extends Render {
         }
         try (KiRenderState ignored = new KiRenderState()) {
             GL11.glTranslated(x, y, z);
+            if (hit.kind() == DbeKiImpact.BARRIER_BREAK) {
+                BarrierFx.breakApart(hit.radius(), Math.min(1, (hit.ticksExisted + partial) / hit.duration()));
+                return;
+            }
             if (hit.kind() == DbeKiImpact.SKIP_FIELD || hit.kind() == DbeKiImpact.SKIP_TELL) {
                 TimeSkipFx.draw(hit,partial);
                 return;

@@ -37,6 +37,7 @@ final class KiContact {
         while (true) {
             KiContact hit = sweep(shot,owner,from,to,radius,pierced,skipped);
             if (pierced != null || hit == null || !(owner instanceof EntityPlayer) || !(hit.victim instanceof DbeMobEntity)
+                    || KiBarrier.remaining((DbeMobEntity)hit.victim) > 0
                     || !((DbeMobEntity)hit.victim).evasion.avoidsShot((EntityPlayer)owner,shot)) return hit;
             if (skipped == null) skipped = new ArrayList<>();
             skipped.add(hit.victim);
@@ -51,10 +52,11 @@ final class KiContact {
         Vec3 end = wall == null ? to : wall.hitVec;
         double nearest = wall == null ? Double.POSITIVE_INFINITY : from.squareDistanceTo(end);
         KiContact result = wall == null ? null : new KiContact(end, null);
+        double margin = radius + KiBarrier.MAX_RADIUS;
         AxisAlignedBB sweep = AxisAlignedBB.getBoundingBox(
             Math.min(from.xCoord, end.xCoord), Math.min(from.yCoord, end.yCoord), Math.min(from.zCoord, end.zCoord),
             Math.max(from.xCoord, end.xCoord), Math.max(from.yCoord, end.yCoord), Math.max(from.zCoord, end.zCoord))
-            .expand(radius, radius, radius);
+            .expand(margin, margin, margin);
         for (Object obj : shot.worldObj.getEntitiesWithinAABBExcludingEntity(shot, sweep)) {
             if (!(obj instanceof EntityLivingBase)) continue;
             EntityLivingBase candidate = (EntityLivingBase) obj;
@@ -66,12 +68,15 @@ final class KiContact {
                     && ((net.minecraft.entity.EntityLiving)owner).getAttackTarget() != candidate) continue;
             if ((!candidate.canBeCollidedWith() && !TitanBattle.match(owner, candidate)) || !CombatRules.canHit(owner, candidate)
                     || !DbeKiBlast.permits(shot, candidate)) continue;
-            AxisAlignedBB box = candidate.boundingBox.expand(radius, radius, radius);
-            Vec3 point = from;
-            if (!box.isVecInside(from)) {
-                MovingObjectPosition hit = box.calculateIntercept(from, end);
-                if (hit == null) continue;
-                point = hit.hitVec;
+            Vec3 point = KiBarrier.intersection(candidate, from, end, radius);
+            if (point == null) {
+                AxisAlignedBB box = candidate.boundingBox.expand(radius, radius, radius);
+                point = from;
+                if (!box.isVecInside(from)) {
+                    MovingObjectPosition hit = box.calculateIntercept(from, end);
+                    if (hit == null) continue;
+                    point = hit.hitVec;
+                }
             }
             double distance = from.squareDistanceTo(point);
             if (distance >= nearest) continue;

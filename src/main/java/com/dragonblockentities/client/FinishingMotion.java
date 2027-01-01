@@ -236,7 +236,7 @@ final class FinishingMotion {
         return samples(time, v);
     }
 
-    private static List<KeyFrame<IValue>> samples(double[] time, double[] v) {
+    static List<KeyFrame<IValue>> samples(double[] time, double[] v) {
         int last = time.length - 1;
         double[] slope = new double[time.length];
         IValue start = ConstantValue.fromDouble(v[0]);
