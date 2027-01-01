@@ -1055,6 +1055,11 @@ final class CombatDuel {
             return shock ? SkillRegistry.THUNDER_SHOCK : null;
         }
 
+        // A broad fan covers a sidestep or a long firing lane. Respect the
+        // existing danger, team, energy, line of sight and ultimate decisions.
+        if (lastMove != SkillRegistry.KI_RAIN.id && (distance >= 18 || lateral > .12 || retreat > .12)
+                && (distance >= 14 || mind.mood() != CombatMind.Mood.FEARFUL)
+                && available(target, SkillRegistry.KI_RAIN, distance)) return SkillRegistry.KI_RAIN;
         boolean barrage = available(target, SkillRegistry.KI_BARRAGE, distance);
         if (facingHighTarget()) {
             if (mind.mood() == CombatMind.Mood.FEARFUL && distance < 14) return null;

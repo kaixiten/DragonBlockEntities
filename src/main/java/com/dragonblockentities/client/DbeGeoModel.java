@@ -73,6 +73,7 @@ public class DbeGeoModel<T extends DbeMobEntity> extends AnimatedTickingGeoModel
         Animation direct = model.getAnimation(name);
         if (direct != null && custom) return direct;
         if (KiBarrier.ACTION.equals(name)) return TechniquePoses.BARRIER;
+        if ("ki_rain".equals(name)) return TechniquePoses.RAIN;
         if ("wolf_fang".equals(name)) return WolfFangMotion.get(mob.flyingPose());
         if (direct != null && ("walk".equals(name) || "run".equals(name) || "jump".equals(name)))
             return fittedStride(mob, name, direct);
@@ -196,7 +197,7 @@ public class DbeGeoModel<T extends DbeMobEntity> extends AnimatedTickingGeoModel
             return;
         }
         // These full-body clips own the gaze and legs while changing direction.
-        if (KiBarrier.ACTION.equals(action) || "wolf_fang".equals(action) || "time_skip".equals(action) || entity.holdingPunchPose() || entity.performingPair() || "hammer_throw".equals(action) || "hammer_catch".equals(action) || "guard".equals(action) || "guard_hit".equals(action)
+        if (KiBarrier.ACTION.equals(action) || "ki_rain".equals(action) || "wolf_fang".equals(action) || "time_skip".equals(action) || entity.holdingPunchPose() || entity.performingPair() || "hammer_throw".equals(action) || "hammer_catch".equals(action) || "guard".equals(action) || "guard_hit".equals(action)
                 || "air_slip_up".equals(action) || "air_slip_down".equals(action)
                 || "air_recover".equals(action) || "hit_floor".equals(action)
                 || "lift_dash".equals(action) || "air_hammer".equals(action)

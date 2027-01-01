@@ -362,7 +362,7 @@ public final class SkillExecutor {
         int elapsed = castSkill.castTicks - castTimer;
         if (elapsed >= castSkill.chargeDelay() && !mob.isChargeVisualActive()) mob.setChargeVisualActive(true);
         // Keep the telegraph for heavy shots. A barrage aims at each hand release.
-        if (playerMove && aim == null && castSkill.lockAim(castTimer))
+        if ((playerMove || castSkill == SkillRegistry.KI_RAIN) && aim == null && castSkill.lockAim(castTimer))
             aim = Vec3.createVectorHelper(lockedTarget.posX, lockedTarget.posY + lockedTarget.height * .6, lockedTarget.posZ);
     }
 
@@ -643,6 +643,7 @@ public final class SkillExecutor {
         if (skill == null || mob.worldObj.isRemote || mob.grab.held()
                 || isBusy() || isWaveActive() || mob.reaction.occupied()) return;
         if (skill == SkillRegistry.SPIRIT_BOMB && !SpiritBomb.canCast(mob, mob.getAttackTarget())) return;
+        if (skill == SkillRegistry.KI_RAIN && !ready(skill)) return;
         playerMove = warningVolley = meleeStartup = false;
         aim = null;
         this.lockedTarget = mob.getAttackTarget();
@@ -972,6 +973,8 @@ public final class SkillExecutor {
     private boolean releaseShot(Skill skill) {
         EntityLivingBase target = mob.getAttackTarget();
         float damage = shotDamage(skill);
+        if (skill == SkillRegistry.KI_RAIN)
+            return KiRain.release(mob, target, aim, damage, ++burstShotIndex);
         if (skill.beam) {
             int channel = Math.max(10, skill.animTicks - skill.castTicks);
             DbeKiWave wave = ProjectileRelease.beam(mob, target, skill, aim, damage, channel);

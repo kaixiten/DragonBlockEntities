@@ -43,10 +43,12 @@ public final class DbeKiBlastRenderer extends Render {
             KiOrbTrail trail = trails.computeIfAbsent(blast, key -> new KiOrbTrail());
             trail.observe(blast.ticksExisted, false, blast.posX, blast.posY, blast.posZ);
             stream.begin(ActiveRenderInfo.objectX - x, ActiveRenderInfo.objectY - y, ActiveRenderInfo.objectZ - z);
+            boolean rain = blast.isRain();
             trail.append(stream, blast.lastTickPosX + (blast.posX - blast.lastTickPosX) * partial,
                 blast.lastTickPosY + (blast.posY - blast.lastTickPosY) * partial,
-                blast.lastTickPosZ + (blast.posZ - blast.lastTickPosZ) * partial, radius);
-            stream.draw(KiStream.Kind.COMET, colors, radius, 0, age, 1, false);
+                blast.lastTickPosZ + (blast.posZ - blast.lastTickPosZ) * partial, radius, rain);
+            if (rain) stream.draw(KiStream.Kind.RAIN, colors, radius*.48F, 0, age, 1, false);
+            else stream.draw(KiStream.Kind.COMET, colors, radius, 0, age, 1, false);
             KiOrbCard.drawRound(radius, colors, 0);
         }
     }

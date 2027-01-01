@@ -46,7 +46,20 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
     private float damage = 5.0F;
     private float speed = 1.0F;
     private float knockback = 0.4F;
-    private boolean beam = false;
+    private static final byte RAIN = 2;
+    private KiRain.Lane lane;
+
+    void scatter(KiRain.Lane path) {
+        lane = path;
+        barrage = true;
+        maxLifetime = path.ticks + 4;
+        dataWatcher.updateObject(DW_BEAM, RAIN);
+        path.steer(this, 1);
+    }
+
+    public boolean isRain() {
+        return dataWatcher.getWatchableObjectByte(DW_BEAM) == RAIN;
+    }
     // Server-only. A full volley can have eight overlapping impact tails.
     private boolean barrage;
     void markBarrage() { barrage = true; }
@@ -171,7 +184,7 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
         this.dataWatcher.addObject(DW_SIZE, Integer.valueOf(90));       // 视觉大小 × 100
         this.dataWatcher.addObject(DW_OUTER, Integer.valueOf(0x4FC3FF)); // 外圈颜色
         this.dataWatcher.addObject(DW_INNER, Integer.valueOf(0xFFFFFF)); // 边缘/光晕颜色（DMZ 的 border color）
-        this.dataWatcher.addObject(DW_BEAM, Byte.valueOf((byte) 0)); // 1 = 光束/气功波
+        this.dataWatcher.addObject(DW_BEAM, Byte.valueOf((byte) 0)); // 0 气弹，1 光束，2 分散气功
         this.dataWatcher.addObject(DW_DISC, Byte.valueOf((byte) 0)); // 1 = 气元斩圆盘（客户端按 drawDisk 渲染）
         this.dataWatcher.addObject(DW_SPIRIT, Byte.valueOf((byte) 0)); // 1 = 元气弹
     }
@@ -205,7 +218,6 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
         this.damage = damage;
         this.speed = speed;
         this.knockback = knockback;
-        this.beam = beam;
         this.setBeam(beam);
         this.setSize100(size);
         this.setOuterRgb(outerRgb);
@@ -328,6 +340,7 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
         }
         if (held) return;
         ticksInAir++;
+        if (lane != null && !released) lane.steer(this, ticksInAir);
 
         EntityLivingBase owner = ownerLiving();
         if (owner == null || !owner.isEntityAlive()) { setDead(); return; }
@@ -373,7 +386,7 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
             return;
         }
         setPosition(hit.point.xCoord, hit.point.yCoord, hit.point.zCoord);
-        if (hit.victim != null) {
+        if (hit.victim != null && (lane == null || released || lane.fan.firstContact(hit.victim))) {
             if (KiAbsorption.take(this,owner,hit.victim,Vec3.createVectorHelper(motionX,motionY,motionZ),
                     damage,outerRgb(),visualSize(),false,isDisc())) return;
             double before=KiImpulse.life(hit.victim);
@@ -426,7 +439,7 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
     }
 
     public boolean isBeam() {
-        return dataWatcher.getWatchableObjectByte(DW_BEAM) != 0;
+        return dataWatcher.getWatchableObjectByte(DW_BEAM) == 1;
     }
 
     public boolean isDisc() {
@@ -473,6 +486,7 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
         tag.setInteger("Inner", innerRgb());
         tag.setBoolean("Beam", isBeam());
         tag.setBoolean("Barrage", barrage);
+        if (isRain()) tag.setBoolean("Rain", true);
     }
 
     @Override
@@ -486,6 +500,7 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
         setInnerRgb(tag.getInteger("Inner"));
         setBeam(tag.getBoolean("Beam"));
         barrage = tag.getBoolean("Barrage");
+        if (tag.getBoolean("Rain")) dataWatcher.updateObject(DW_BEAM, RAIN);
     }
 
     @Override
@@ -494,7 +509,8 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
         buf.writeFloat(visualSize());
         buf.writeInt(outerRgb());
         buf.writeInt(innerRgb());
-        buf.writeBoolean(isBeam());
+        // Keep the existing one-byte visual discriminator (0 orb, 1 beam, 2 rain).
+        buf.writeByte(dataWatcher.getWatchableObjectByte(DW_BEAM));
     }
 
     @Override
@@ -503,7 +519,7 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
         setSize100(buf.readFloat());
         setOuterRgb(buf.readInt());
         setInnerRgb(buf.readInt());
-        setBeam(buf.readBoolean());
+        dataWatcher.updateObject(DW_BEAM, buf.readByte());
     }
 
     @Override

@@ -11,7 +11,7 @@ import static com.dragonblockentities.client.KiOrbCard.smooth;
  * Scratch storage belongs to the renderer, never to an entity or its trail list.
  */
 final class KiStream {
-    enum Kind { WAVE, LASER, COMET, SPIRAL }
+    enum Kind { WAVE, LASER, COMET, SPIRAL, RAIN }
 
     static final class Point {
         double x, y, z, distance;
@@ -142,18 +142,33 @@ final class KiStream {
         material.absorb(rows,last,palette,width,age,eyeX,eyeY,eyeZ);
     }
 
+    // Hermite interpolation by travel distance. The tip and every recorded
+    // world position stay fixed. This only smooths the rendered tail.
+    private void arcSample(Point p, int segment) {
+        if (count < 3) return;
+        Point a = path[segment - 1], b = path[segment];
+        Point prev = path[Math.max(0, segment - 2)], next = path[Math.min(count - 1, segment + 1)];
+        double span = b.distance - a.distance, u = (p.distance - a.distance) / span;
+        double start = u*(1-u)*(1-u), end = u*u*(u-1);
+        double va = start * span / (b.distance - prev.distance);
+        double vb = end * span / (next.distance - a.distance);
+        p.x += va*(b.x-prev.x) + vb*(next.x-a.x) - (start+end)*(b.x-a.x);
+        p.y += va*(b.y-prev.y) + vb*(next.y-a.y) - (start+end)*(b.y-a.y);
+        p.z += va*(b.z-prev.z) + vb*(next.z-a.z) - (start+end)*(b.z-a.z);
+    }
+
     void draw(Kind kind, KiPalette palette, float width, float headRadius, float age,
               float alpha, boolean anchored) {
         double length = length();
         if (length < .001 || width <= .001F || alpha <= .004F) return;
         boolean wave = kind == Kind.WAVE, comet = kind == Kind.COMET, spiral = kind == Kind.SPIRAL;
-        boolean laser = kind == Kind.LASER;
+        boolean laser = kind == Kind.LASER, rain = kind == Kind.RAIN;
         float swell = wave ? smooth(.3F, 1.8F, (float) length) : 0;
         float head = width * (1 + swell * (Math.max(1.30F, Math.min(1.6F, headRadius / width)) - 1));
         // Reserve samples for the rounded front even on a very long, thin wave.
         double cap = wave ? Math.min(length * .8, head * 2.6) : 0;
         int extra = wave ? 18 : 0;
-        int steps = comet ? 16 : spiral ? Math.min(rows.length - 1, count - 1) :
+        int steps = rain ? 24 : comet ? 16 : spiral ? Math.min(rows.length - 1, count - 1) :
             Math.max(4, Math.min(wave ? 192 : 96, (int) Math.ceil((length - cap) / (width * .54))));
         int last = steps + extra;
         int segment = 1;
@@ -163,6 +178,7 @@ final class KiStream {
             if (spiral) s = path[i * (count - 1) / steps].distance;
             segment = sample(i, segment, s, width, alpha);
             Point p = rows[i];
+            if (rain) arcSample(p, segment);
             float axis = (float) (s / width);
             float flow = axis - age * (wave ? .64F : 1.06F);
             float pulse = smooth(.36F, 1, (float) Math.cos(flow * .50F));
@@ -189,6 +205,10 @@ final class KiStream {
                 p.halo = smooth(0, .90F, axis) * smooth(0, .58F, back);
                 if (anchored) p.fade *= smooth(0, .90F, axis);
                 if (!anchored) p.radius *= .35F + .65F * smooth(0, .35F, (float) (s / length));
+            } else if (rain) {
+                float tail = smooth(0, (float)Math.min(3.2, length*.70), (float)s);
+                p.radius *= .09F + .91F*tail;
+                p.fade *= tail;
             } else if (comet) {
                 float u = (float) (s / length);
                 p.radius *= .98F * (float) Math.pow(u, .72);
@@ -232,7 +252,7 @@ final class KiStream {
             laserBody(rows[0], rows[last], width, palette);
             return;
         }
-        if (wave || laser) GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        if (wave || laser || rain) GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
         float core = wave ? .48F : comet ? .26F : .57F;
         for (int side = -1; side <= 1; side += 2) {
             for (int layer = 0; layer < 4; layer++) {

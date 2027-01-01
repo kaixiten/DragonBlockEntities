@@ -13,6 +13,7 @@ import javax.vecmath.Vector4f;
 import com.dragonblockentities.entity.DbeMobEntity;
 import com.dragonblockentities.skill.KiColor;
 import com.dragonblockentities.skill.Skill;
+import com.dragonblockentities.skill.SkillRegistry;
 import org.lwjgl.opengl.GL11;
 import com.dragonblockentities.internal.gecko.geo.render.built.GeoBone;
 import com.dragonblockentities.internal.gecko.geo.render.built.GeoCube;
@@ -28,9 +29,10 @@ public final class DbeChargeRenderer {
 
     private DbeChargeRenderer() {}
 
-    private static boolean hakai;
+    private static boolean hakai, rain;
 
-    static void beginModel(boolean captureHakai) {
+    static void beginModel(boolean captureHakai, boolean captureRain) {
+        rain = captureRain;
         hakai = captureHakai;
         RIGHT.valid = LEFT.valid = false;
         RIGHT.score = LEFT.score = 0;
@@ -58,7 +60,7 @@ public final class DbeChargeRenderer {
         if (mob == null || bone == null || bone.name == null || boneMatrix == null) {
             return;
         }
-        if (!hakai && !mob.isChargingKi() && !mob.kaiokenActive() && !mob.tossing() && !"grab".equals(mob.getCurrentAction())
+        if (!hakai && !rain && !mob.isChargingKi() && !mob.kaiokenActive() && !mob.tossing() && !"grab".equals(mob.getCurrentAction())
                 && !mob.carryingForDrive() && !"ki_absorb".equals(mob.getCurrentAction())) {
             return;
         }
@@ -157,6 +159,17 @@ public final class DbeChargeRenderer {
             return;
         }
         Skill skill = mob.chargingKiSkill();
+        if (rain || skill == SkillRegistry.KI_RAIN && mob.isChargeVisualActive()) {
+            Vector4f palm = palm(RIGHT, .25F);
+            if (palm == null) return;
+            try (KiRenderState ignored = new KiRenderState()) {
+                GL11.glTranslatef(palm.x, palm.y, palm.z);
+                unrotate(mob, bodyYaw);
+                KiRainFx.core(rain ? 1 : mob.castProgress(partial), rain ? mob.kiReleaseAge() + partial : -1,
+                        mob.ticksExisted + partial);
+            }
+            return;
+        }
         if (skill == null || !mob.isChargeVisualActive() || mob.castTimerTicks() <= 0) return;
         float progress = mob.castProgress(partial);
         float age = mob.ticksExisted + partial;

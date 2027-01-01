@@ -175,7 +175,8 @@ public class DbeGeoRenderer<T extends DbeMobEntity> extends GeoEntityRenderer<T>
     public void renderEarly(GeoModel model, T animatable, float ticks, float red, float green, float blue, float alpha) {
         this.lastPartialTicks = ticks;
         if ("broly".equals(animatable.currentTextureKey())) BrolyDetails.pose(model, animatable, ticks);
-        DbeChargeRenderer.beginModel(!drawingIcon && animatable.holdingForHakai());
+        DbeChargeRenderer.beginModel(!drawingIcon && animatable.holdingForHakai(),
+                !drawingIcon && KiRainFx.releasing(animatable));
         capture = null;
         float yaw = calculateRotations(animatable, ticks, animatable.ridingEntity != null).getKey();
         acting.begin(animatable, ticks);
@@ -228,7 +229,8 @@ public class DbeGeoRenderer<T extends DbeMobEntity> extends GeoEntityRenderer<T>
         if (!drawingIcon && animatable.holdingForHakai()) {
             float yaw = calculateRotations(animatable, ticks, animatable.ridingEntity != null).getKey();
             DbeChargeRenderer.renderHakai(animatable, ticks, yaw);
-        } else if (animatable.isChargingKi() || animatable.kaiokenActive()) {
+        } else if (animatable.isChargingKi() || animatable.kaiokenActive()
+                || !drawingIcon && KiRainFx.releasing(animatable)) {
             float yaw = calculateRotations(animatable, ticks, animatable.ridingEntity != null).getKey();
             DbeChargeRenderer.renderCharge(animatable, ticks, yaw);
             Minecraft.getMinecraft().getTextureManager().bindTexture(getEntityTexture(animatable));

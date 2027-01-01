@@ -227,7 +227,7 @@ public final class SagaRoster {
             MobProfile.of("gt_gogeta_ssj4", "gt_gogeta_ssj4").size(.65F, 1.95F).scale(1F)
                 .stats(15800, 790, 3).experience(80).alignment(100).aggressive(true).teleport(true)
                 .attacks(new byte[]{3, 5, 1}, new byte[]{2, 2, 2}).aura(0xFFFFFF),
-            2, 21).build();
+            2, 21, 40).build();
         public GtGogetaSsj4(World world) { super(world); setAuraStyle(AuraStyle.SUPER_SAIYAN); }
         @Override public MobProfile getProfile() { return PROFILE; }
     }
