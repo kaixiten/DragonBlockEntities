@@ -2,7 +2,6 @@ package com.dragonblockentities.proxy;
 
 import com.dragonblockentities.client.DbeRenderers;
 import com.dragonblockentities.client.RigData;
-import com.dragonblockentities.client.SelfTest;
 import com.dragonblockentities.client.ThrowOrbit;
 import com.dragonblockentities.client.DbeSpiritMoteRenderer;
 import net.minecraftforge.common.MinecraftForge;
@@ -59,11 +58,6 @@ public class ClientProxy extends CommonProxy implements IResourceManagerReloadLi
         MinecraftForge.EVENT_BUS.register(this);
         // warm the rig map so the first render frame does not stall
         com.dragonblockentities.lib.DbeLog.info("rig entries: " + RigData.size());
-        SelfTest.maybeInstall();
-        // 卡片测试运行器：/dbecard 命令 + DBE_CARDS 自动模式
-        com.dragonblockentities.testcard.CardRunner.install();
-        com.dragonblockentities.testcard.CardRunner.bootstrapAuto(
-            net.minecraft.client.Minecraft.getMinecraft());
         MinecraftForge.EVENT_BUS.register(new DbeSpiritMoteRenderer());
         ThrowOrbit orbit = new ThrowOrbit();
         MinecraftForge.EVENT_BUS.register(orbit);

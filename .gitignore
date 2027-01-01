@@ -13,3 +13,15 @@
 !gradle/wrapper/gradle-wrapper.jar
 .env*
 local.properties
+
+# Local diagnostics and generated evidence
+/src/diagnostics/
+/src/test/
+/src/main/java/com/dragonblockentities/testcard/
+/src/main/java/com/dragonblockentities/client/SelfTest.java
+/src/main/resources/dbe_cards/
+/qa-results/
+/saves/
+/logs/
+/screenshots/
+/crash-reports/
