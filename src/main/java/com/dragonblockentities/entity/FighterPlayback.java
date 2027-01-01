@@ -189,7 +189,7 @@ final class FighterPlayback {
         boolean press = action.startsWith("ki_press_");
         boolean held = DbeMobEntity.isPressHold(action);
         boolean linked = mob.linkedMeleeClip(action) != null;
-        boolean instant = exchange || intake || TimeSkip.ACTION.equals(action);
+        boolean instant = exchange || intake || TimeSkip.ACTION.equals(action) || WolfFang.ACTION.equals(action);
 
         // A linked pose is authored at the contact boundary. Keep that pose between packets.
         if (linked) controller.transitionLengthTicks = .25;

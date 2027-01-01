@@ -384,7 +384,7 @@ public final class NpcBrain {
             return;
         }
         // The hook and knee have their own step. No pathing or free turn between impacts.
-        if (mob.skillExecutor().inPlayerCombo() || mob.duel.launch.flanking()
+        if (mob.skillExecutor().inPlayerCombo() || mob.skillExecutor().usingWolfFang() || mob.duel.launch.flanking()
                 || mob.strikeCommitted() && mob.pursuit.followingStrike()) {
             mob.getNavigator().clearPathEntity();
             return;

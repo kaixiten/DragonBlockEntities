@@ -283,8 +283,8 @@ legacy_5starsfullpower	rage_shenron	-	HEAVY	REGULAR	NONE	NONE	normal	off	-
 legacy_gotenks	gotenks	-	BURST	REGULAR	NONE	NONE	normal	off	-
 legacy_gotenksssj	gotenks	-	BURST	REGULAR	NONE	NONE	normal	off	-
 legacy_gotenksssj3	gotenks	-	BURST	REGULAR	NONE	NONE	normal	off	-
-legacy_yamcha1	yamcha	-	BOXING	REGULAR	NONE	NONE	normal	off	-
-legacy_yamcha3	yamcha	-	BOXING	REGULAR	NONE	NONE	normal	off	-
+legacy_yamcha1	yamcha	-	BOXING	REGULAR	NONE	NONE	normal	off	39
+legacy_yamcha3	yamcha	-	BOXING	REGULAR	NONE	NONE	normal	off	39
 legacy_yamu	yamu	-	BOXING	REGULAR	NONE	NONE	normal	off	-
 legacy_zoire	zoiray	-	BOXING	REGULAR	NONE	NONE	normal	off	-
 legacy_zeeun	zeeun	-	MODEL	REGULAR	NONE	NONE	normal	off	-

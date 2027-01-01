@@ -107,7 +107,7 @@ public final class SagaRoster {
             MobProfile.of("yamcha", "yamcha").size(.6F, 1.85F).scale(1F)
                 .stats(2300, 120, 3).experience(80).alignment(100).aggressive(true).teleport(true)
                 .attacks(new byte[]{3, 5, 1}, new byte[]{7, 7, 7}).aura(0xFFFFFF),
-            7, 5).build();
+            7, 5, 39).build();
         public Yamcha(World world) { super(world); }
         @Override public MobProfile getProfile() { return PROFILE; }
     }

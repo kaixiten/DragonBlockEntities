@@ -193,6 +193,11 @@ public final class SkillRegistry {
         38, "Destruction Energy", SkillCategory.RANGED, "ki_bigbang", KI_FIRE, KI_ANIM, 160,
         2.6D, 5, 5, 1, 0, 6F, 40F, 1.45F, 1.9F, false, false, "ball"));
 
+    /** Four alternating attacks and a double palm. The damage scale is the entire string. */
+    public static final Skill WOLF_FANG = add(new Skill(
+        39, "Wolf Fang Fist", SkillCategory.MELEE, "wolf_fang", 33, 33, 160,
+        2.5D, 0, -1, 1, 0, .5F, 2.2F, 0F, 0F, false, false, ""));
+
     public static Skill byId(int id) {
         return id >= 0 && id < BY_ID.length ? BY_ID[id] : null;
     }

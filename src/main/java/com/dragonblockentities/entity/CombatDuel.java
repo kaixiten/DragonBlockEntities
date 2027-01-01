@@ -520,7 +520,8 @@ final class CombatDuel {
         continueMelee = false;
         if (skill != null && (skill.category != SkillCategory.MELEE || skill == SkillRegistry.GRAB
                 || skill == SkillRegistry.BROLY_GRAB || skill == SkillRegistry.GIANT_TOSS
-                || skill == SkillRegistry.GIANT_STOMP || skill == SkillRegistry.KAIOKEN_ATTACK)) clearContact();
+                || skill == SkillRegistry.GIANT_STOMP || skill == SkillRegistry.KAIOKEN_ATTACK
+                || skill == SkillRegistry.WOLF_FANG)) clearContact();
         if (skill == null) {
             w.attack = p.ticksExisted + ("drive_punch".equals(mob.getCurrentAction()) ? 12
                     : MeleeTiming.forMove(mob.currentModelKey(), mob.getCurrentAction()).interval);
@@ -937,6 +938,7 @@ final class CombatDuel {
             read.adjusted();
             return true;
         }
+        if (opening && mob.skillExecutor().use(SkillRegistry.WOLF_FANG)) return true;
         if (tryCrush(target,mob.getDistanceToEntity(target))) return true;
         if (mob.mind.wantsThrow(target, jabs, lastMove, mob.ticksExisted - since)
                 && mob.skillExecutor().use(SkillRegistry.GRAB)) return true;

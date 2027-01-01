@@ -33,7 +33,7 @@ final class ActionIds {
         "ki_absorb",
         // Keep all historical wire IDs in place.
         "pair_knee", "pair_low_kick", "pair_side_kick", "pair_backfist", "pair_body_hook",
-        "pair_finish_kick", "pair_finish_drive", DbeHammer.THROW, DbeHammer.CATCH, TimeSkip.ACTION
+        "pair_finish_kick", "pair_finish_drive", DbeHammer.THROW, DbeHammer.CATCH, TimeSkip.ACTION, WolfFang.ACTION
     };
 
     private static final Map<String, Integer> IDS = index();

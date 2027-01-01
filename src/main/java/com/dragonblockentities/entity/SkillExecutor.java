@@ -26,6 +26,9 @@ public final class SkillExecutor {
     private final SkillCooldowns cooldowns = new SkillCooldowns();
     private GiantCombat stomp;
     private KaiokenAttack kaioken;
+    private WolfFang wolfFang;
+
+    boolean usingWolfFang() { return wolfFang != null; }
     private Skill castSkill;
     /** 连发阶段在打的技能（蓄力段结束后 castSkill 已清空，连发还得靠它） */
     private Skill burstSkill;
@@ -137,6 +140,7 @@ public final class SkillExecutor {
                 || !GiantCombat.grounded(target) || mob.isActionLocked())) return false;
         if (skill == SkillRegistry.BROLY_GRAB && !mob.drive.canStart(target)) return false;
         if (skill == SkillRegistry.KAIOKEN_ATTACK && !KaiokenAttack.canStart(mob,target)) return false;
+        if (skill == SkillRegistry.WOLF_FANG && !WolfFang.canStart(mob, target)) return false;
         double distance = mob.getDistanceToEntity(target);
         if (distance < skill.minRange || distance > skill.maxRange || !mob.canEntityBeSeen(target)
                 || (skill.ultimate() && !mob.ki.canLaunch(distance))) return false;
@@ -233,6 +237,8 @@ public final class SkillExecutor {
         if (kaioken != null && ("kaioken_attack".equals(mob.getCurrentAction()) || mob.kaiokenWave()))
             mob.cancelAction();
         kaioken = null;
+        if (wolfFang != null && WolfFang.ACTION.equals(mob.getCurrentAction())) mob.cancelAction();
+        wolfFang = null;
         if (castSkill == SkillRegistry.GRAB || castSkill == SkillRegistry.GIANT_TOSS
                 || castSkill == SkillRegistry.BROLY_GRAB) mob.grab.drop();
         // finishCast clears castSkill before the first contact. The burst still
@@ -286,6 +292,14 @@ public final class SkillExecutor {
             meleeStartup = false;
             return;
         }
+        if (wolfFang != null) {
+            boolean connected = wolfFang.advance(mob, lockedTarget, castSkill.castTicks - castTimer + 1);
+            if (wolfFang == null) return; // interrupted inside a victim callback
+            if (!connected) abort();
+            else if (--castTimer == 0 || !lockedTarget.isEntityAlive()) finishContacts();
+            else mob.setCastTimer(castTimer);
+            return;
+        }
         if (kaioken != null) {
             tickKaioken();
             return;
@@ -313,6 +327,9 @@ public final class SkillExecutor {
 
     private boolean lostTarget() {
         if (!isBusy() || kaioken != null) return false;
+        // The final palm deliberately sends the opponent out of range. No
+        // further contacts are possible while returning to guard.
+        if (wolfFang != null && wolfFang.recovering()) return false;
         Skill active = castSkill != null ? castSkill : burstSkill;
         EntityLivingBase target = mob.getAttackTarget();
         // Minimum range is a decision before committing. Closing the gap
@@ -366,18 +383,22 @@ public final class SkillExecutor {
         }
     }
 
+    // All damage was resolved at the authored contacts, not on cast expiry.
+    private void finishContacts() {
+        wolfFang = null;
+        castSkill = burstSkill = null;
+        lockedTarget = null;
+        playerMove = false;
+        castTimer = 0;
+        mob.setCastTimer(0);
+        mob.setCasting(false, -1);
+    }
+
     private void tickBrolyGrab() {
         BrolyGrab.Step step = mob.drive.advance(lockedTarget, castSkill.castTicks - castTimer + 1);
         if (step == BrolyGrab.Step.MISSED) abort();
         else if (step == BrolyGrab.Step.FINISHED) {
-            // Contact or a clean release already resolved the move. Never
-            // fall through to finishCast()'s automatic melee damage.
-            castSkill = burstSkill = null;
-            lockedTarget = null;
-            playerMove = false;
-            castTimer = 0;
-            mob.setCastTimer(0);
-            mob.setCasting(false,-1);
+            finishContacts();
         } else if (--castTimer <= 0) abort();
         else mob.setCastTimer(castTimer);
     }
@@ -611,7 +632,8 @@ public final class SkillExecutor {
                 && !ready(skill)) return;
         if (mob.contest != null) return;
         if (skill == null) return;
-        if (skill == SkillRegistry.KAIOKEN_ATTACK || skill == SkillRegistry.GIANT_TOSS || skill == SkillRegistry.GIANT_STOMP
+        if (skill == SkillRegistry.KAIOKEN_ATTACK || skill == SkillRegistry.WOLF_FANG
+                || skill == SkillRegistry.GIANT_TOSS || skill == SkillRegistry.GIANT_STOMP
                 || skill == SkillRegistry.GRAB || skill == SkillRegistry.BROLY_GRAB || skill == SkillRegistry.FLIGHT_PUNCH
                 || skill.ultimate()) use(skill);
         else beginCast(skill);
@@ -648,7 +670,8 @@ public final class SkillExecutor {
         // 否则会站着播待机动作却已经开始读气功。
         // A player-facing melee cast skips its first countdown tick (meleeStartup).
         // Keep the throw's post-release rotation on the same clock as its last spin.
-        int startup = (skill == SkillRegistry.KAIOKEN_ATTACK || skill == SkillRegistry.GIANT_TOSS || skill == SkillRegistry.GIANT_STOMP
+        int startup = (skill == SkillRegistry.KAIOKEN_ATTACK || skill == SkillRegistry.WOLF_FANG
+                || skill == SkillRegistry.GIANT_TOSS || skill == SkillRegistry.GIANT_STOMP
                 || skill == SkillRegistry.GRAB || skill == SkillRegistry.BROLY_GRAB)
                 && lockedTarget instanceof EntityPlayer ? 1 : 0;
         if (!mob.startAction(skill.animation, Math.max(1, skill.animTicks + startup))) {
@@ -656,7 +679,8 @@ public final class SkillExecutor {
             return;
         }
         if (skill.category == SkillCategory.MELEE && lockedTarget != null) {
-            mob.commitStrike(lockedTarget);
+            if (skill == SkillRegistry.WOLF_FANG) wolfFang = new WolfFang();
+            else mob.commitStrike(lockedTarget);
             if (skill == SkillRegistry.GRAB || skill == SkillRegistry.GIANT_TOSS) mob.grab.begin();
             if (skill == SkillRegistry.DRUNKEN_FIST) {
                 double x = lockedTarget.posX - mob.posX, z = lockedTarget.posZ - mob.posZ;
