@@ -1,0 +1,70 @@
+# Atlas only. Character <tab> period <tab> ordered model IDs. Unlisted families use one page.
+悟空	幼年	legacy_gokukid1 legacy_gokukid2
+悟空	Z 前期	legacy_goku1 legacy_gokunoweight legacy_goku2kaioken
+悟空	亚德拉特星	legacy_gokuyardrat legacy_gokuyardratssj
+悟空	Z 中期	goku goku_ssj legacy_gokuarmor legacy_gokuarmorssj
+悟空	布欧篇	goku_ssj2 goku_ssj3
+悟空	龙珠超	goku_god goku_blue legacy_gokussjbk goku_sign goku_ui
+悟空	维斯道服	legacy_gokusuper legacy_gokusuperssj legacy_gokusuperssjb
+悟空	GT 成年	legacy_gtgoku legacy_gtgokussj legacy_gtgokussj2 legacy_gtgokussj3
+悟空	GT 幼年	legacy_gtgokuchild legacy_gtgokudssjchil legacy_gtgokussj2child legacy_gtgokussj3child gt_goku_ssj4
+悟空	大魔	legacy_daimagoku legacy_daimagokussj legacy_daimagokussj2 legacy_daimagokussj3 daima_goku
+悟空	时巡	legacy_xenogoku legacy_xenogokussj legacy_xenogokussj2 legacy_xenogokussj3 legacy_xenogokussj4 legacy_xenogoku2 legacy_xenogoku2ssj legacy_xenogoku2ssj2 legacy_xenogoku2ssj3
+悟空	其他	legacy_bzgokussj legacy_gokussj5
+贝吉塔	赛亚人篇	legacy_vegeta0 legacy_vegeta0damaged
+贝吉塔	那美克星	legacy_vegeta3
+贝吉塔	沙鲁篇	vegeta vegeta_ssj
+贝吉塔	布欧篇	legacy_vegeta2 legacy_vegeta2ssj legacy_vegeta2ssj2 legacy_vegetamajin
+贝吉塔	龙珠超	legacy_vegetassjg vegeta_blue vegeta_evolved vegeta_ego
+贝吉塔	维斯战斗服	legacy_vegetasuper legacy_vegetasuperssj legacy_vegetasuperssjb
+贝吉塔	GT	legacy_gtvegeta legacy_gtvegetassj legacy_gtvegetassj2 legacy_gtvegeta2 legacy_gtvegeta2ssj legacy_gtvegeta2ssj2 gt_vegeta_ssj4
+贝吉塔	大魔	legacy_daimavegeta legacy_daimavegetassj legacy_daimavegetassj2 daima_vegeta legacy_daimavegetassj3 legacy_daimavegetassj4
+贝吉塔	时巡	legacy_xenovegeta legacy_xenovegetassj legacy_xenovegetassj2 legacy_xenovegetassj3 legacy_xenovegetassj4 legacy_xenovegeta2 legacy_xenovegeta2ssj legacy_xenovegeta2ssj2 legacy_xenovegeta2ssj3
+孙悟饭	幼年	legacy_gohankid1 legacy_gohankid2 legacy_gohankid3
+孙悟饭	少年	teen_gohan
+孙悟饭	高中	legacy_gohanhighschool legacy_gohanssjhighschool
+孙悟饭	成年	ultimate_gohan
+孙悟饭	龙珠超	beast_gohan
+孙悟饭	未来	legacy_futuregohan legacy_futuregohan2ssj
+孙悟饭	GT	legacy_gtgohan legacy_gtgohanssj legacy_gtgohan2
+孙悟饭	时巡	legacy_xenogohan legacy_xenogohanssj legacy_xenogohanssj2 legacy_xenogohanssj3 legacy_xenogohanssj4 legacy_gohanultimatexeno legacy_xenogohan2
+孙悟饭	其他	legacy_gohanssj4
+比克	龙珠Z	piccolo legacy_piccolo2 legacy_piccoloinjury
+比克	龙珠超	legacy_piccolo3 legacy_piccolo4 legacy_piccolo5
+特兰克斯	未来 Z	trunks legacy_trunksarmorssjg2
+特兰克斯	未来 超	legacy_trunksfutursuper legacy_trunksfutursuperssj legacy_trunksfutursuperssj2 legacy_trunksfutursuperssjg3 legacy_trunksfutursuperssjrage
+孙悟天	幼年	legacy_goten legacy_gotenssj
+孙悟天	GT	legacy_gtgoten legacy_gtgotenssj
+克林	龙珠Z	krillin
+天津饭	龙珠Z	tien
+雅木茶	荒野盗贼	legacy_yamcha1
+雅木茶	龙珠Z	yamcha legacy_yamcha3
+贝吉特	龙珠超	legacy_vegetossjb
+贝吉特	时巡	legacy_xenovegeto legacy_xenovegetossj
+贝吉特	其他	legacy_vegetossj2 legacy_vegetossj3 legacy_vegetoui legacy_vegetouw
+悟吉塔	剧场版	legacy_gogeta legacy_gogetassj
+悟吉塔	龙珠超	legacy_gogetassjb
+悟吉塔	GT	gt_gogeta_ssj4
+悟吉塔	其他	legacy_gogetassj2 legacy_gogetassj3 legacy_gogetaui legacy_gogetauw
+弗利萨	那美克星篇	frieza legacy_freeza5damaged legacy_freeza6damaged
+弗利萨	龙珠超	legacy_hsfls
+弗利萨	其他	legacy_zsfls
+沙鲁	沙鲁篇	cell
+沙鲁	其他	legacy_hjcell
+布罗利	龙珠Z	legacy_brolyzbase legacy_brolyzssj broly legacy_brolyzlssj3
+古拉	剧场版	legacy_cooler legacy_coolerfifthform
+古拉	金属	legacy_coolermetal
+古拉	其他	legacy_goldcooler legacy_hjgl legacy_goldcoolermetal legacy_goldcoolermetalfifthform legacy_zsgl
+魔罗	老年	moro_old
+魔罗	年轻	moro_young
+魔罗	融合	moro
+佳斯	幼年	legacy_jiasichild
+佳斯	成年	gas gas_2
+界王神辛	龙珠Z	legacy_kaioshin
+界王神辛	大魔	legacy_kaioshinchild
+巴达克	巴达克	legacy_bdk
+巴达克	超宇宙	bardock_xv bardock_xv_ssj
+巴达克	其他	legacy_bdkssj legacy_bdkssj3 legacy_bdkssj4 legacy_bdkssjb legacy_bdkssjb3
+人造人18号	龙珠Z	android18
+贝比	附身贝吉塔	legacy_beibi legacy_beibi2 baby
+史拉格	老年	legacy_slugold

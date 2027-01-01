@@ -1,0 +1,136 @@
+# Display order only. Each line is one character, followed by its ordered look IDs.
+# Omitted or new IDs are appended to the corresponding character at load time.
+
+[主要角色]
+悟空	goku goku_ssj goku_ssj2 goku_ssj3 goku_god goku_blue goku_sign goku_ui legacy_goku2kaioken legacy_gokussjbk legacy_gokukid1 legacy_gokukid2 legacy_goku1 legacy_gokunoweight legacy_gokuyardrat legacy_gokuyardratssj legacy_gokuarmor legacy_gokuarmorssj legacy_gokusuper legacy_gokusuperssj legacy_gokusuperssjb legacy_gtgoku legacy_gtgokussj legacy_gtgokussj2 legacy_gtgokussj3 legacy_gtgokuchild legacy_gtgokudssjchil legacy_gtgokussj2child legacy_gtgokussj3child gt_goku_ssj4 legacy_daimagoku legacy_daimagokussj legacy_daimagokussj2 legacy_daimagokussj3 daima_goku legacy_xenogoku legacy_xenogokussj legacy_xenogokussj2 legacy_xenogokussj3 legacy_xenogokussj4 legacy_xenogoku2 legacy_xenogoku2ssj legacy_xenogoku2ssj2 legacy_xenogoku2ssj3 legacy_bzgokussj legacy_gokussj5
+贝吉塔	vegeta vegeta_ssj legacy_vegeta2ssj2 legacy_vegetassjg vegeta_blue vegeta_evolved vegeta_ego legacy_vegeta0 legacy_vegeta0damaged legacy_vegeta3 legacy_vegeta2 legacy_vegeta2ssj legacy_vegetamajin legacy_vegetasuper legacy_vegetasuperssj legacy_vegetasuperssjb legacy_gtvegeta legacy_gtvegetassj legacy_gtvegetassj2 legacy_gtvegeta2 legacy_gtvegeta2ssj legacy_gtvegeta2ssj2 gt_vegeta_ssj4 legacy_daimavegeta legacy_daimavegetassj legacy_daimavegetassj2 daima_vegeta legacy_daimavegetassj3 legacy_daimavegetassj4 legacy_xenovegeta legacy_xenovegetassj legacy_xenovegetassj2 legacy_xenovegetassj3 legacy_xenovegetassj4 legacy_xenovegeta2 legacy_xenovegeta2ssj legacy_xenovegeta2ssj2 legacy_xenovegeta2ssj3
+孙悟饭	teen_gohan beast_gohan legacy_gohankid1 legacy_gohankid2 legacy_gohankid3 legacy_gohanhighschool legacy_gohanssjhighschool ultimate_gohan legacy_futuregohan legacy_futuregohan2ssj legacy_gtgohan legacy_gtgohanssj legacy_gtgohan2 legacy_xenogohan legacy_xenogohanssj legacy_xenogohanssj2 legacy_xenogohanssj3 legacy_xenogohanssj4 legacy_gohanultimatexeno legacy_xenogohan2 legacy_gohanssj4
+比克	piccolo legacy_piccolo2 legacy_piccolo3 legacy_piccolo4 legacy_piccolo5 legacy_piccoloinjury
+特兰克斯	trunks legacy_trunksarmorssjg2 legacy_trunksfutursuper legacy_trunksfutursuperssj legacy_trunksfutursuperssj2 legacy_trunksfutursuperssjg3 legacy_trunksfutursuperssjrage
+孙悟天	legacy_goten legacy_gotenssj legacy_gtgoten legacy_gtgotenssj
+克林	krillin
+天津饭	tien
+雅木茶	yamcha legacy_yamcha3 legacy_yamcha1
+
+[合体战士]
+贝吉特	legacy_vegetossj2 legacy_vegetossj3 legacy_vegetossjb legacy_vegetoui legacy_vegetouw legacy_xenovegeto legacy_xenovegetossj
+悟吉塔	legacy_gogeta legacy_gogetassj legacy_gogetassj2 legacy_gogetassj3 legacy_gogetassjb legacy_gogetaui legacy_gogetauw gt_gogeta_ssj4
+悟天克斯	legacy_gotenks legacy_gotenksssj legacy_gotenksssj3
+
+[主要对手]
+弗利萨	frieza legacy_hsfls legacy_zsfls legacy_freeza5damaged legacy_freeza6damaged
+沙鲁	cell legacy_hjcell
+魔人布欧	legacy_majinbuuvegeto kidbuu
+布罗利	legacy_brolyzbase legacy_brolyzssj broly legacy_brolyzlssj3
+古拉	legacy_cooler legacy_coolerfifthform legacy_coolermetal legacy_goldcooler legacy_hjgl legacy_goldcoolermetal legacy_goldcoolermetalfifthform legacy_zsgl
+黑悟空	legacy_blockgoku legacy_gokublackssj black_rose legacy_blockgokussjr legacy_gokublackr legacy_blockgokussjr3
+魔罗	moro_old moro_young moro
+格兰诺拉	granolah legacy_glnl2 granolah_3 granolah_long
+佳斯	gas gas_2 legacy_jiasichild
+
+[亲友与师长]
+波波先生	legacy_mrpopo
+界王神辛	legacy_kaioshin legacy_kaioshinchild
+杰比特	legacy_kibito
+老界王神	legacy_oldkaioshin
+排骨饭	legacy_pikkon
+
+[赛亚人]
+巴达克	legacy_bdk legacy_bdkssj legacy_bdkssj3 legacy_bdkssj4 legacy_bdkssjb legacy_bdkssjb3 bardock_xv bardock_xv_ssj
+拉蒂兹	raditz
+那巴	nappa
+帕拉伽斯士兵	legacy_paragussoldier
+巨猿	legacy_goldoozaru
+齐尔德	legacy_qed
+
+[那美克星]
+内鲁	legacy_nail
+基纽	legacy_ginyugoku
+利库姆	legacy_recoomedamaged
+
+[人造人]
+人造人13号	legacy_android13
+人造人17号	android17
+人造人18号	android18
+沙鲁 MAX	legacy_cellmax legacy_cellperfectmax
+伽马1号	legacy_gamma1
+伽马2号	legacy_gamma2
+
+[布欧篇]
+斯波比奇	legacy_spopovich
+亚木	legacy_yamu
+魔人士兵	legacy_majinsoldier1 legacy_majinsoldier2
+
+[龙珠超]
+莫纳卡	legacy_monaka
+
+[第2宇宙]
+吉西米	legacy_kishime
+
+[第6宇宙]
+霹雳纳	legacy_pilina
+萨欧内尔	legacy_saonel
+
+[第9宇宙]
+布恩	legacy_vewon
+
+[第11宇宙]
+佐伊雷	legacy_zoire
+塔巴	legacy_tupper
+凯特尔	legacy_kettle
+
+[GT]
+贝比	legacy_beibi legacy_beibi2 baby
+利尔德	legacy_lierde legacy_hetilierde
+雷基克	legacy_ledgic
+路德	legacy_lude legacy_ludefullpower
+超级17号	super17
+一星龙	omega
+二星龙	legacy_2stars
+三星龙	legacy_3stars
+四星龙	legacy_4stars legacy_4starsfullpower
+五星龙	legacy_5stars legacy_5starsfullpower
+六星龙	legacy_6stars
+七星龙	legacy_7starstrue legacy_7starspan
+
+[大魔]
+魔人库乌	majin_kuu
+魔人杜乌	majin_duu legacy_majinduu2
+戈麻	gomah legacy_gomahthirdeyegigantic
+美达玛加	legacy_medamatcha
+球神一号	tamagami_1
+球神二号	tamagami_2
+球神三号	tamagami_3
+
+[剧场版]
+达列斯	legacy_turles1 legacy_turles2 legacy_turles3
+阿蒙多	legacy_amond
+戴兹	legacy_daiz
+卡卡奥	legacy_cacao
+拉卡塞	legacy_lakasei
+雷兹	legacy_rasin
+史拉格	legacy_slugold
+安基拉	legacy_angila
+多洛达波	legacy_wings
+山素	legacy_sansho
+波杰克	bojack bojacksuper
+哥高亚	legacy_kogusuper
+霍伊	legacy_hoi
+阿波	legacy_abo
+阿卡	legacy_aka
+卡多	legacy_kado
+佳格	legacy_ginger
+力奇	legacy_nicky
+艾比略	legacy_ebifurya
+米索兹	legacy_misokatsun
+安格尔	legacy_angol
+莫亚	legacy_moah
+杰乌炎	legacy_zeeun
+
+[其他]
+翟寇	legacy_xicor legacy_xicorssj
+黑悟饭	legacy_blockgohan
+堪巴	legacy_kanba legacy_kanbassj legacy_kanbassj2 legacy_kanbassj3 legacy_kanbassjoozaru
+弗	legacy_fu
+莱基博士的部下	legacy_arbee legacy_budo legacy_skud legacy_jiku
+独眼卫兵	legacy_cyclopianguard
