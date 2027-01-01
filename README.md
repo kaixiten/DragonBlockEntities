@@ -31,6 +31,8 @@ Use the Gradle wrapper with JDK 25. The Minecraft toolchain also needs Java 8. T
 
 Build the GeckoLib port separately with its own wrapper and rename the development JAR for the classpath above. Install the corresponding runtime GeckoLib JAR when playing. The build here was checked with the maintainer's local development fork. Compatibility with a fresh upstream build has not been independently tested.
 
+On Windows, open PowerShell in the repository root and run the Gradle wrapper.
+
 ```powershell
 .\gradlew.bat build
 ```
