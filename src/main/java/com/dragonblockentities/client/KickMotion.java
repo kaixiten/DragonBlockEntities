@@ -10,9 +10,13 @@ import com.dragonblockentities.internal.gecko.molang.IValue;
 final class KickMotion {
     static final double[] BEATS = {0, 1.45, 2.65, 3.8, 4.9, 5.7, 6.32, 7, 7.5, 8.26, 9.65, 10.8, 12};
 
+    // Carry a folded knee for more of the turn, then whip through the final
+    // arc. Keep the plant, contact, and release keys common to both spins.
+    static final double[] SPIN = {0, 1.55, 2.65, 3.96, 5.13, 5.93, 6.49, 7, 7.5, 8.26, 9.65, 10.8, 12};
+
     // An in-string roundhouse returns to the next attack in ten authored
     // ticks. Only the follow-through is shorter than the finishing kick.
-    static final double[] LINK = {0, 1.45, 2.65, 3.8, 4.9, 5.7, 6.32, 7, 7.37, 7.8, 8.54, 9.25, 10};
+    static final double[] LINK = {0, 1.55, 2.65, 3.96, 5.13, 5.93, 6.49, 7, 7.37, 7.8, 8.54, 9.25, 10};
 
     private KickMotion() {}
 

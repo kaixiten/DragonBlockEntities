@@ -2,7 +2,7 @@ package com.dragonblockentities.entity;
 
 /** Map authored frames (20 ticks/s) to both server contacts and client playback. */
 enum MeleeTiming {
-    FIGHTER(7), STANDARD(10), PURPLE_MECHA(15);
+    FIGHTER(7), STANDARD(10), SPIN(15), PURPLE_MECHA(15);
 
     final int interval;
     final int lead, hit;
@@ -28,6 +28,15 @@ enum MeleeTiming {
     static boolean basic(String move) {
         return move != null && (move.startsWith("pair_") || "lead_jab".equals(move) || "cross_punch".equals(move)
             || "rush_jabs".equals(move) || "rush_kick".equals(move) || "push_kick".equals(move));
+    }
+
+    // Only the linked ground kick makes a full turn. The eighth air hit
+    // shares the finisher name, and unlinked attacks keep their own clock.
+    static MeleeTiming forBeat(String model, String move, int beat) {
+        if ("pair_roundhouse".equals(move) && (move.equals(FighterCombo.PRESSURE.move(beat))
+                || move.equals(FighterCombo.INSIDE.move(beat)))) return SPIN;
+        if ("pair_finish_kick".equals(move) && move.equals(FighterCombo.PRESSURE.move(beat))) return SPIN;
+        return forMove(model, move);
     }
 
     static MeleeTiming forMove(String model, String move) {

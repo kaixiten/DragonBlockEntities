@@ -524,7 +524,7 @@ final class CombatDuel {
                 || skill == SkillRegistry.WOLF_FANG)) clearContact();
         if (skill == null) {
             w.attack = p.ticksExisted + ("drive_punch".equals(mob.getCurrentAction()) ? 12
-                    : MeleeTiming.forMove(mob.currentModelKey(), mob.getCurrentAction()).interval);
+                    : mob.timingForAction(mob.getCurrentAction()).interval);
             if (mob.getProfile().role.ordinary()) w.attack = Math.max(w.attack, p.ticksExisted + 16);
             return;
         }
@@ -711,7 +711,7 @@ final class CombatDuel {
     boolean canLinkPair(EntityPlayer p) {
         if (mob.getProfile().role.ordinary() || mob.ticksExisted < replyUntil) return false;
         int age = mob.ticksExisted - lastJab;
-        MeleeTiming timing = MeleeTiming.forMove(mob.currentModelKey(), mob.getCurrentAction());
+        MeleeTiming timing = mob.timingForAction(mob.getCurrentAction());
         return jabs > 0 && age >= timing.interval - timing.hit && age <= chainWindow() && !p.capabilities.disableDamage && !mob.mind.holdsBack()
                 && window(p).attacker == mob.getEntityId() && pairAction(p) != null;
     }

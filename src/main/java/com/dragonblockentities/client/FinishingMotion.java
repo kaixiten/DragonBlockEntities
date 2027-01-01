@@ -48,7 +48,7 @@ final class FinishingMotion {
         Animation[] poses = CACHE.computeIfAbsent(previous, unused -> new Animation[8]);
         if (poses[slot] == null) {
             FinishingMotion motion = new FinishingMotion(previous, guard, air,
-                    mid ? KickMotion.LINK : kind == 2 ? KickMotion.BEATS : TIME);
+                    mid ? KickMotion.LINK : kind != 2 ? TIME : air ? KickMotion.BEATS : KickMotion.SPIN);
             if (kind == 0) motion.uppercut();
             else if (kind == 1) motion.drive();
             else if (air && !mid) KickMotion.high(motion);

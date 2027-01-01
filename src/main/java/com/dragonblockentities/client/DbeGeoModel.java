@@ -100,7 +100,7 @@ public class DbeGeoModel<T extends DbeMobEntity> extends AnimatedTickingGeoModel
         String from = "pair_link_10".equals(linked) ? mob.finisherEntry()
                 : FinishingMotion.roundhouseEntry(name, linked);
         if (from == null) return clip;
-        return FinishingMotion.connect(MeleeSegments.get(bank, name, from), clip, name, mob.flyingPose());
+        return FinishingMotion.connect(MeleeSegments.get(bank, name, from), clip, name, mob.airborneMeleePose(name));
     }
 
     private Animation fittedStride(DbeMobEntity mob, String name, Animation original) {

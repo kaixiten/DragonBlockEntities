@@ -19,7 +19,7 @@ final class FighterPlayback {
     private final DbeMobEntity mob;
     private boolean renderingApproach, idlePaused;
     private String lastMainAnimation, lastActionAnimation;
-    private int lastActionRemaining, replyPoseUntil = -1;
+    private int lastActionRemaining, lastActionBeat, replyPoseUntil = -1;
     private StrideClips steps;
     private boolean groundStride;
     private int travelTick = -2;
@@ -200,7 +200,7 @@ final class FighterPlayback {
         double speed;
         if (linked && "recover".equals(action)) speed = 5D / Math.max(1, remaining);
         else if (instant || press) speed = 1D;
-        else speed = slip ? 1.45D : MeleeTiming.forMove(mob.currentModelKey(), action).playback();
+        else speed = slip ? 1.45D : mob.timingForAction(action).playback();
         controller.setAnimationSpeed(speed);
         AnimationBuilder builder = new AnimationBuilder();
         if (linked || intake || held || "death".equals(action) || "blink_reply".equals(action)
@@ -230,7 +230,11 @@ final class FighterPlayback {
                     && DbeMobEntity.strikeClip(lastActionAnimation) && controller.getCurrentAnimation() != null)
                 return PlayState.CONTINUE;
             boolean intake = KiAbsorption.ACTION.equals(action);
-            if (!action.equals(lastActionAnimation) || !intake && remaining > lastActionRemaining) {
+            // A dropped transition can leave the same action name and a lower
+            // countdown even though a different link now owns the pose.
+            int beat = mob.actionBeat(action);
+            if (!action.equals(lastActionAnimation) || beat != lastActionBeat || !intake && remaining > lastActionRemaining) {
+                lastActionBeat = beat;
                 startClip(controller, action, remaining, thrust, intake);
             }
             // The server clears its action lock for one tick on each side of

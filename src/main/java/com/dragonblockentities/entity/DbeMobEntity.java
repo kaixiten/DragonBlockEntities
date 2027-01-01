@@ -280,11 +280,30 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
     private static final String[] LINKED = { null, "pair_link_1", "pair_link_2", "pair_link_3",
         "pair_link_4", "pair_link_5", "pair_link_6", "pair_link_7", "pair_link_8", "pair_link_9", "pair_link_10" };
 
-    public String linkedMeleeClip(String action) {
-        if (!(isPair(action) || "recover".equals(action)) || !isActionLocked()) return null;
+    int actionBeat(String action) {
+        if (!(isPair(action) || "recover".equals(action)) || !isActionLocked()) return 0;
         int frame = dataWatcher.getWatchableObjectInt(DW_ACTION_ID);
         int beat = EntitySync.linkedBeat(frame);
-        if (beat == 0 || beat >= LINKED.length || !action.equals(ActionIds.name(EntitySync.clip(frame)))) return null;
+        return beat < LINKED.length && action.equals(ActionIds.name(EntitySync.clip(frame))) ? beat : 0;
+    }
+
+    MeleeTiming timingForAction(String action) {
+        return MeleeTiming.forBeat(currentModelKey(), action, actionBeat(action));
+    }
+
+    // A flight update may arrive mid-kick. Use the same replicated beat for
+    // both the clip and the clock, even if the fighter takes off or lands.
+    public boolean airborneMeleePose(String action) {
+        if ("pair_finish_kick".equals(action)) {
+            int beat = actionBeat(action);
+            if (beat > 0) return action.equals(FighterCombo.AIR_TURN.move(beat));
+        }
+        return flyingPose();
+    }
+
+    public String linkedMeleeClip(String action) {
+        int beat = actionBeat(action);
+        if (beat == 0) return null;
         if ("recover".equals(action)) return beat == 2 ? "pair_reply_2" : beat == 7 ? "pair_reply_7" : null;
         // A shorter route still ends with a full follow-through, never a mid-chain jab.
         return FighterCombo.finisher(action) ? LINKED[LINKED.length - 1] : LINKED[beat];
@@ -318,7 +337,7 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         actionTicks = Math.max(1, ticks);
         if (MeleeTiming.basic(animationName)) {
             String key = currentModelKey();
-            actionTicks = MeleeTiming.forMove(key, animationName).duration(animationName, actionTicks);
+            actionTicks = MeleeTiming.forBeat(key, animationName, linkedBeat).duration(animationName, actionTicks);
             SelectedRoster.Look look = SelectedRoster.get(key);
             if (look != null && !companion.rescue.active()) {
                 int set = look.meleeBank.basicIndex();
@@ -2095,7 +2114,8 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
             : titan ? (meleeComboIndex == 1 ? "cross_punch" : "lead_jab")
             : basic ? (second ? "cross_punch" : "lead_jab")
             : duel.launch.kicking() || meleeComboIndex == 1 ? "rush_kick" : "rush_jabs";
-        MeleeTiming timing = MeleeTiming.forMove(currentModelKey(), clip);
+        int linkedBeat = basic && !blink && pair != null && !tapOpening ? duel.linkedBeat((EntityPlayer)target) : 0;
+        MeleeTiming timing = MeleeTiming.forBeat(currentModelKey(), clip, linkedBeat);
         int windup = pair != null ? timing.hit : timing.ticks(hammer ? 6 : finishing ? 5 : rescue ? 4 : 3);
         // onGround can still describe the block we just left. Let the
         // navigator finish the descent before committing a grounded punch.
@@ -2106,7 +2126,6 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         // Only the lead jab earns a planted approach. A previous hit can
         // select a cross or finisher here even after the opponent moved away.
         if (approach && (!"lead_jab".equals(clip) || !home || !pursuit.canApproachJab(victim))) return false;
-        int linkedBeat = basic && !blink && pair != null && !tapOpening ? duel.linkedBeat((EntityPlayer)target) : 0;
         if (!startAction(clip, duration, linkedBeat)) return false;
         runnerStrike = intercept;
         punchTarget = victim;
