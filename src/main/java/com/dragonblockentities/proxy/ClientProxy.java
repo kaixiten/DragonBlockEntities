@@ -18,12 +18,16 @@ public class ClientProxy extends CommonProxy implements IResourceManagerReloadLi
 
     @Override
     public void onResourceManagerReload(IResourceManager resources) {
+        com.dragonblockentities.model.ModelAssets.clearOverrideCache();
         GeckoLibCache.getInstance().reload(resources);
     }
 
     @cpw.mods.fml.common.eventhandler.SubscribeEvent
     public void onWorldUnload(net.minecraftforge.event.world.WorldEvent.Unload event) {
-        if (event.world.isRemote) GeckoLibCache.getInstance().clearOverrides();
+        if (event.world.isRemote) {
+            com.dragonblockentities.model.ModelAssets.clearOverrideCache();
+            GeckoLibCache.getInstance().clearOverrides();
+        }
     }
 
     @Override
