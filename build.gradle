@@ -10,7 +10,9 @@ project.ext.set("modVersion", version.toString())
 
 
 sourceSets.main.java.srcDir('src/internalAnimation/java')
+sourceSets.main.java.exclude('com/dragonblockentities/testcard/**', 'com/dragonblockentities/client/SelfTest.java')
 sourceSets.main.resources.srcDir('models/resources')
+sourceSets.main.resources.include('assets/**', 'META-INF/**', 'mcmod.info', 'mixins.dbe.*.json')
 tasks.named('processResources') {
     from('LICENSE') { into 'META-INF' }
     from('models/LICENSE') { into 'META-INF'; rename { 'LICENSE-models' } }
