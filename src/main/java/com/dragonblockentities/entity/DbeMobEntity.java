@@ -1489,8 +1489,10 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
     // One roll per approach, not per tick. Keep the timer on the fighter across
     // target switches and CNPC task restarts. Leave a dead band at the boundary.
     boolean tryBackKick(EntityPlayer player) {
-        if (closeOpponent == player.getEntityId() || getDistanceSqToEntity(player) > 25
-                || air.active() && getDistanceToEntity(player) > MELEE_ENTER_DISTANCE) return false;
+        // Finish the ordinary approach before rolling a back kick. Paid
+        // counters and the explicit follow-up to a throw use separate paths.
+        if (closeOpponent == player.getEntityId() || getDistanceToEntity(player) > MELEE_ENTER_DISTANCE)
+            return false;
         closeOpponent = player.getEntityId();
         if (ticksExisted < kickReadyAt || !getProfile().canTeleport || isSkillSuppressed()
                 || isActionLocked() || meleeCooldown > 0 || strikeCommitted()

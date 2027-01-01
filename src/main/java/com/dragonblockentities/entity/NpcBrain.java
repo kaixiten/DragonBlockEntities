@@ -353,6 +353,11 @@ public final class NpcBrain {
     private State approach(EntityLivingBase target, double dist) {
         if (mob.air.active()) return State.FLY;
         if (hiddenTicks != 0 || !mob.canUseFlight()) return State.CHASE;
+        // A level runner stopping beyond twelve blocks used to select a
+        // fixed-speed cruise, drop back onto the floor and restart the run.
+        if (target instanceof EntityPlayer && mob.onGround && MovingTarget.grounded(target)
+                && Math.abs(target.posY - mob.posY) <= .55 && !mob.isCollidedHorizontally
+                && !AerialCombat.playerFlying((EntityPlayer)target)) return State.CHASE;
         FlightApproach plan = target.onGround
                 ? FlightApproach.ground(mob.posY, target.posY, dist,
                         mob.pursuit.speed(target) > .55 || mob.pursuit.starting(target))

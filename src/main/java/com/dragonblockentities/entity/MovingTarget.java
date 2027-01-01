@@ -1,13 +1,13 @@
 package com.dragonblockentities.entity;
 
+import com.dragonblockentities.roster.LookCatalog;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.Vec3;
 
 /** Server positions, in blocks/tick. Never write to the opponent's movement. */
 final class MovingTarget {
-    // Shared speed envelope for approach and the running part of a strike.
-    // The lunge and the attack's normal reach are still checked separately.
+    // Packet plausibility limits. Ground runs use the fighter's own speed.
     private static final double GROUND_LIMIT = 5.4, AIR_LIMIT = 8.0;
     private final DbeMobEntity mob;
     private int samples = 1;
@@ -21,7 +21,6 @@ final class MovingTarget {
     private int arrived = -1;
     private final PursuitStride stride = new PursuitStride();
     private double strikeCarry;
-    private boolean heldStride;
     private int escapeUntil = -1;
     private double lastRetreat;
     private int retreatUntil = -1;
@@ -337,8 +336,7 @@ final class MovingTarget {
             + (p.posY-mob.posY)*lastY + (p.posZ-mob.posZ)*lastZ > 0;
     }
 
-    // Pursue on a parallel track close to contact. At long range cut across
-    // the player's path, with a capped advantage over sustained boost speed.
+    // Approach only after the brain has chosen to run or fly.
     boolean chase(EntityLivingBase p, boolean air) {
         double pace = speed(p);
         // The brain has already chosen to approach. Never hand an open lane
@@ -350,29 +348,28 @@ final class MovingTarget {
                 || mob.isCasting() || mob.skillExecutor().isWaveActive() || mob.ki.charging()
                 || mob.mind.holdsBack() || !CombatRules.canHit(mob,p) || !mob.canEntityBeSeen(p)) return false;
         if (air) return fly(p, pace);
-        // Keep running on the floor during an ordinary jump or low hover.
-        double dx = p.posX-mob.posX-vx*samples, dy = p.posY-mob.posY, dz = p.posZ-mob.posZ-vz*samples;
-        double flat = Math.hypot(dx,dz);
+        // Follow the actual position, one self-propelled step per tick. Do
+        // not add the target's displacement, even for a delayed movement packet.
+        double dx = p.posX - mob.posX, dy = p.posY - mob.posY, dz = p.posZ - mob.posZ;
+        double flat = Math.hypot(dx, dz);
         boolean level = grounded(p);
         if (level ? Math.abs(dy) > .55 : flat < 2.75 || dy < -.2 || dy > 1.25
                 || p.isInWater() || p.isOnLadder() || p.isRiding()) return false;
+        if (movedThisTick()) return true;
         if (flat < .1 || !mob.onGround && !EscapeRoute.safeStep(mob,0,0,0,true)) return false;
-        if (turn == 0 && dx*vx+dz*vz < -.16*flat && flat < 3) return false;
-        double closing = (mob.mind.wantsPressure() ? 1.06 : .96) + Math.min(1.25, Math.max(0,pace-.7)*.5);
-        if (chasingRunner(p)) closing = Math.max(closing, 1.05);
-        double advance = Math.min(closing, (flat-1.5)*.48);
-        double sx = vx*samples + dx*advance/flat, sz = vz*samples + dz*advance/flat;
-        double limit = Math.min(GROUND_LIMIT, stride.limit(mob.ticksExisted, p.getEntityId(), false, pace));
-        double scale = Math.min(1,limit/Math.max(.01,Math.hypot(sx,sz)));
-        double x0 = mob.posX, y0 = mob.posY, z0 = mob.posZ;
-        if (!walk(sx*scale,0,sz*scale,false)) return false;
-        double actual = norm(mob.posX-x0, mob.posY-y0, mob.posZ-z0);
-        if (samples == 0) stride.coast(mob.ticksExisted, p.getEntityId(), actual);
-        else stride.record(mob.ticksExisted, p.getEntityId(), actual);
+        stride.plan(mob.ticksExisted, p.getEntityId(), dx, dz, flat, groundSpeed(), false);
+        double x0 = mob.posX, z0 = mob.posZ;
+        if (!walk(stride.stepX, 0, stride.stepZ, false)) return false;
+        stride.landed(mob.ticksExisted, p.getEntityId(), mob.posX-x0, mob.posZ-z0, flat);
         mob.motionX = mob.motionZ = 0;
         mob.getNavigator().clearPathEntity();
         arrived = mob.ticksExisted;
         return true;
+    }
+
+    double groundSpeed() {
+        LookCatalog.Look form = LookCatalog.get(mob.currentModelKey());
+        return PursuitStride.topSpeed(form == null ? mob.getProfile().attackDamage : form.baseAttack);
     }
 
     boolean movedThisTick() { return arrived == mob.ticksExisted; }
@@ -391,18 +388,19 @@ final class MovingTarget {
         double dx = point.xCoord - mob.posX, dz = point.zCoord - mob.posZ;
         double flat = Math.hypot(dx, dz);
         if (flat < .01) return false;
-        double step = Math.min(flat, Math.min(.78, stride.limit(mob.ticksExisted, p.getEntityId(), false, 0)));
-        double sx = dx * step / flat, sz = dz * step / flat;
+        stride.plan(mob.ticksExisted, p.getEntityId(), dx, dz, flat, Math.min(.78, groundSpeed()), true);
+        double sx = stride.stepX, sz = stride.stepZ;
         double x0 = mob.posX, z0 = mob.posZ;
         if (!walk(sx, 0, sz, false)) {
             // The navigator can skip the point beside a corner. Take the
             // short side first, checking support and clearance all the way.
+            double step = Math.min(flat, Math.hypot(sx, sz));
             sx = Math.abs(dx) < Math.abs(dz) ? Math.copySign(Math.min(step, Math.abs(dx)), dx) : 0;
             sz = Math.abs(dx) < Math.abs(dz) ? 0 : Math.copySign(Math.min(step, Math.abs(dz)), dz);
             if (Math.abs(sx) + Math.abs(sz) < .01 || !walk(sx, 0, sz, false)) return false;
         }
         mob.motionX = mob.motionZ = 0;
-        stride.record(mob.ticksExisted, p.getEntityId(), Math.hypot(mob.posX-x0, mob.posZ-z0));
+        stride.landed(mob.ticksExisted, p.getEntityId(), mob.posX-x0, mob.posZ-z0, 0);
         arrived = mob.ticksExisted;
         return true;
     }
@@ -479,7 +477,6 @@ final class MovingTarget {
         stepY = vy;
         stepZ = turn==0 ? vz : lastZ;
         strikeCarry = Math.min(stride.carry(mob.ticksExisted, id, inAir), norm(stepX, stepY, stepZ));
-        heldStride = samples == 0;
         cosTurn = Math.cos(turn);
         sinTurn = Math.sin(turn);
         expectedX = p.posX; expectedY = p.posY; expectedZ = p.posZ;
@@ -537,13 +534,9 @@ final class MovingTarget {
         // Validate against the observed samples. The committed aerial path
         // advances exactly once even if the network delivers zero or two.
         expectedX += stepX*samples; expectedY += stepY*samples; expectedZ += stepZ*samples;
-        int strides = inAir ? 1 : samples;
-        double dx = stepX*strides, dy = stepY*strides, dz = stepZ*strides;
-        // A confirmed double update can use the runner's unspent stride
-        // from the preceding empty tick, never the opponent's extra speed.
-        double available = !inAir && heldStride && samples == 2 ? strikeCarry * 2 : strikeCarry;
-        heldStride = samples == 0;
-        double scale = Math.min(1, available / Math.max(.001, norm(dx,dy,dz)));
+        // Packet count validates the read above, never the amount the NPC moves.
+        double dx = stepX, dy = stepY, dz = stepZ;
+        double scale = Math.min(1, strikeCarry / Math.max(.001, norm(dx,dy,dz)));
         stepTick++;
         if (p == null || p != mob.getAttackTarget() || stepId != p.getEntityId() || stepTick != seen
                 || seen != mob.ticksExisted || inAir != mob.air.active() || (inAir ? p.onGround : !grounded(p))
@@ -551,7 +544,7 @@ final class MovingTarget {
                 || mob.scriptedMode()!=0 || !CombatRules.canHit(mob,p) || !mob.canEntityBeSeen(p)
                 || p.getDistanceSq(expectedX,expectedY,expectedZ) > .55*.55
                 || norm(dx,dy,dz) > (inAir ? AIR_LIMIT : GROUND_LIMIT) + 1e-6
-                || (strides != 0 && !walk(dx*scale,dy*scale,dz*scale,inAir))) {
+                || !walk(dx*scale,dy*scale,dz*scale,inAir)) {
             stepId = -1;
             return false;
         }
