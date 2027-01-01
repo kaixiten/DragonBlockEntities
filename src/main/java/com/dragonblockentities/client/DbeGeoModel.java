@@ -14,6 +14,8 @@ import net.minecraft.util.ResourceLocation;
 
 import com.dragonblockentities.internal.gecko.core.event.predicate.AnimationEvent;
 import com.dragonblockentities.internal.gecko.core.processor.IBone;
+import com.dragonblockentities.internal.gecko.geo.render.built.GeoBone;
+import com.dragonblockentities.internal.gecko.geo.render.built.GeoCube;
 import com.dragonblockentities.internal.gecko.model.AnimatedTickingGeoModel;
 import com.dragonblockentities.internal.gecko.model.provider.data.EntityModelData;
 
@@ -71,6 +73,8 @@ public class DbeGeoModel<T extends DbeMobEntity> extends AnimatedTickingGeoModel
         Animation direct = model.getAnimation(name);
         boolean custom = "custom".equals(base.getResourceDomain());
         if (direct != null && custom) return direct;
+        if (direct != null && ("walk".equals(name) || "run".equals(name) || "jump".equals(name)))
+            return fittedStride(mob, name, direct);
         SelectedRoster.Look look = SelectedRoster.get(key);
         ResourceLocation style = custom || look == null ? null : MELEE.get(look.meleeBank.forSet(mob.basicMeleeSet()));
         String alias = AppearanceClips.resolve(name, mob.flyingPose());
@@ -97,6 +101,24 @@ public class DbeGeoModel<T extends DbeMobEntity> extends AnimatedTickingGeoModel
         String from = mob.finisherEntry();
         if (from == null) return clip;
         return FinishingMotion.connect(MeleeSegments.get(bank, name, from), clip, name, mob.flyingPose());
+    }
+
+    private Animation fittedStride(DbeMobEntity mob, String name, Animation original) {
+        IBone hip = getAnimationProcessor().getBone("right_leg");
+        IBone knee = getAnimationProcessor().getBone("right_knee");
+        if (original == null || hip == null || !(knee instanceof GeoBone)) return original;
+        // Read the actual lower leg, ignoring trim and thin overlays. A
+        // non-humanoid or missing joint keeps its authored motion.
+        float thigh = hip.getPivotY() - knee.getPivotY();
+        float shin = 0, depth = 0;
+        for (GeoCube box : ((GeoBone) knee).childCubes) {
+            if (box.size.y > shin && box.size.z > 0 && box.size.x > 0) {
+                shin = box.size.y;
+                depth = box.size.z;
+            }
+        }
+        if (thigh <= 0 || shin < thigh * .45F || shin > thigh * 2 || depth > shin * 2) return original;
+        return mob.movementClip(name, original, thigh, shin, depth);
     }
 
     private void tilt(String name, float slope) {
@@ -186,13 +208,21 @@ public class DbeGeoModel<T extends DbeMobEntity> extends AnimatedTickingGeoModel
         if (head != null) {
             boolean counterTurn = "ki_kame".equals(action) || "ki_barrage".equals(action);
             float pitch = model.headPitch * ((float) Math.PI / 180F);
+            float yaw = model.netHeadYaw * ((float) Math.PI / 180F);
             if (entity.flyingPose() && (!entity.isActionLocked() || "air_retreat".equals(entity.getCurrentAction()))) {
                 // Keep the gaze forward as the torso leans into flight.
                 IBone waist = getAnimationProcessor().getBone("waist");
                 if (waist != null) pitch = Math.max(-1.25F, Math.min(1.25F, pitch - waist.getRotationX() * .85F));
+            } else if (action == null && entity.groundStride()) {
+                // The gaze leads the stride. Leave custom clips and skill poses alone.
+                IBone waist = getAnimationProcessor().getBone("waist");
+                if (waist != null) {
+                    pitch -= waist.getRotationX() * .68F;
+                    yaw -= waist.getRotationY() * .68F;
+                }
             }
             head.setRotationX(pitch + (counterTurn ? head.getRotationX() : 0));
-            head.setRotationY(model.netHeadYaw * ((float) Math.PI / 180F) + (counterTurn ? head.getRotationY() : 0));
+            head.setRotationY(yaw + (counterTurn ? head.getRotationY() : 0));
         }
 
         // The action controller owns both thigh and knee, including during recoil.

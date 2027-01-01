@@ -3,6 +3,7 @@ package com.dragonblockentities.entity;
 import com.dragonblockentities.internal.gecko.core.AnimationState;
 import com.dragonblockentities.internal.gecko.core.IAnimatable;
 import com.dragonblockentities.internal.gecko.core.PlayState;
+import com.dragonblockentities.internal.gecko.core.builder.Animation;
 import com.dragonblockentities.internal.gecko.core.builder.AnimationBuilder;
 import com.dragonblockentities.internal.gecko.core.controller.AnimationController;
 import com.dragonblockentities.internal.gecko.core.event.predicate.AnimationEvent;
@@ -19,9 +20,14 @@ final class FighterPlayback {
     private boolean renderingApproach, idlePaused;
     private String lastMainAnimation, lastActionAnimation;
     private int lastActionRemaining, replyPoseUntil = -1;
+    private StrideClips steps;
+    private boolean groundStride;
+    private int travelTick = -2;
+    private double lastTravel, previousTravel;
 
     FighterPlayback(DbeMobEntity mob) { this.mob = mob; }
 
+    boolean groundStride() { return groundStride; }
     boolean paused() { return idlePaused; }
     boolean approaching() { return renderingApproach; }
 
@@ -48,7 +54,9 @@ final class FighterPlayback {
         if (underBeam()) return mob.flyingPose() ? "fly_idle" : "idle";
         if (mob.holdingPunchPose()) return "fly_brace";
         if (!mob.onGround && !mob.flyingPose() && !mob.chargingSpiritBomb()
-                && (mob.motionY > 0.015D || mob.fallDistance > 0.2F)) return "jump";
+                && !mob.isInWater() && !mob.isOnLadder() && !mob.isRiding()
+                && (mob.motionY > .015 || mob.posY - mob.prevPosY > .05 || mob.fallDistance > .2F
+                    || "jump".equals(lastMainAnimation))) return "jump";
         if (mob.flyingPose()) {
             if (renderingApproach || mob.steadyGlide()) return "fly_chase";
             if (mob.preparingFlyingPunch()) return "fly_ready";
@@ -57,14 +65,59 @@ final class FighterPlayback {
             return travel > threshold ? "fly_fast" : "fly_idle";
         }
         // A remote entity may slide between position packets with zero local motion.
-        double speed = Math.sqrt(mob.motionX * mob.motionX + mob.motionZ * mob.motionZ);
+        double travel = Math.hypot(mob.posX - mob.prevPosX, mob.posZ - mob.prevPosZ);
+        double speed = travel > .001 && travel <= BipedStride.MAX_STEP + .01
+                ? travel : Math.hypot(mob.motionX, mob.motionZ);
+        if (travelTick != mob.ticksExisted) {
+            previousTravel = travelTick == mob.ticksExisted - 1 ? lastTravel : 0;
+            lastTravel = speed;
+            travelTick = mob.ticksExisted;
+        }
+        // A missing packet followed by two ticks of travel is still a walk.
+        // Never defer a stance change while casting or entering combat.
+        if (steps != null && ("walk".equals(lastMainAnimation) || "run".equals(lastMainAnimation))
+                && !mob.isChargingKi() && !mob.isCasting() && !mob.injuryAlert()) {
+            if (speed <= .015 && previousTravel > .015) return lastMainAnimation;
+            speed = (speed + previousTravel) * .5;
+        }
         if (!(limb > .01F || speed > .015D)) return "idle";
         EntityLivingBase chase = mob.getAttackTarget();
         boolean chasing = chase != null && mob.getDistanceToEntity(chase) > 4.0D;
-        return limb > .35F || speed > .06D || chasing ? "run" : "walk";
+        boolean running = "run".equals(lastMainAnimation);
+        return limb > (running ? .31F : .42F) || speed > (running ? .09 : .13) || chasing ? "run" : "walk";
+    }
+
+    Animation movementClip(String name, Animation source, float thigh, float shin, float depth) {
+        if (steps == null || !name.equals(lastMainAnimation)) return source;
+        steps.stride.fit(thigh, shin, depth);
+        Animation motion = steps.bind(name, source);
+        groundStride = motion != source && !"jump".equals(name);
+        return motion;
+    }
+
+    private String sampleStride(String anim, float partial) {
+        double now = mob.ticksExisted + (double)partial;
+        boolean landing = steps != null && "idle".equals(anim) && mob.onGround && steps.stride.landing(now);
+        if (!landing && StrideClips.slot(anim) < 0 || mob.isRiding() || mob.flyingPose()) {
+            if (steps != null) steps.stride.reset();
+            return anim;
+        }
+        SelectedRoster.Look look = SelectedRoster.get(mob.currentModelKey());
+        if (look == null || look.giant() || !look.meleeBank.fighterCombo()) {
+            steps = null;
+            return anim;
+        }
+        if (steps == null) steps = new StrideClips();
+        double dy = mob.posY - mob.prevPosY;
+        steps.stride.sample(now, mob.prevPosX + partial * (mob.posX - mob.prevPosX),
+                mob.prevPosY + partial * dy, mob.prevPosZ + partial * (mob.posZ - mob.prevPosZ),
+                mob.renderYawOffset, steps.stride.legLength(look.scale[0] * mob.forms.size()), Math.abs(dy) > .001 ? dy : mob.motionY,
+                "jump".equals(anim), "run".equals(anim));
+        return landing ? "jump" : anim;
     }
 
     private double movementBlend(String clip) {
+        if ("jump".equals(clip)) return 1.25;
         if ("fly_brace".equals(clip) || "battle_stance".equals(clip) || "fly_chase".equals(clip)) return 3;
         if ("fly_ready".equals(clip)) return 2.6;
         return mob.flyingPose() ? 2.5 : 5;
@@ -78,6 +131,8 @@ final class FighterPlayback {
         // overwrite the action and ki_kame ends up with idle arms.
         if (showingAction()) {
             idlePaused = false;
+            if (steps != null) steps.stride.reset();
+            groundStride = false;
             lastMainAnimation = null;
             return PlayState.STOP;
         }
@@ -88,7 +143,10 @@ final class FighterPlayback {
             if ("idle".equals(anim)) anim = "battle_stance";
             else if ("fly_idle".equals(anim)) anim = "fly_brace";
         }
+        anim = sampleStride(anim, event.getPartialTick());
+        boolean sameStride = steps != null && StrideClips.slot(anim) >= 0 && StrideClips.slot(lastMainAnimation) >= 0;
         boolean changed = !anim.equals(lastMainAnimation);
+        if (changed) groundStride = false;
         lastMainAnimation = anim;
         // Keep the logical rest state for transformation recovery. A beam's
         // idle base and all one-shot actions must retain their own timing.
@@ -97,7 +155,7 @@ final class FighterPlayback {
         idlePaused = pause;
         if (pause && "idle".equals(anim)) return PlayState.STOP;
         if (changed) {
-            controller.transitionLengthTicks = movementBlend(anim);
+            controller.transitionLengthTicks = sameStride ? 0 : movementBlend(anim);
             controller.markNeedsReload();
             controller.setAnimation(new AnimationBuilder().loop(anim));
         }

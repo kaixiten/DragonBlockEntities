@@ -21,6 +21,7 @@ import net.minecraft.world.World;
 
 import com.dragonblockentities.internal.gecko.core.IAnimatable;
 import com.dragonblockentities.internal.gecko.core.IAnimationTickable;
+import com.dragonblockentities.internal.gecko.core.builder.Animation;
 import com.dragonblockentities.internal.gecko.core.manager.AnimationData;
 import com.dragonblockentities.internal.gecko.core.manager.AnimationFactory;
 
@@ -2718,10 +2719,16 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
 
     // Dedicated servers do not allocate controller state for fighters they never render.
     private FighterPlayback playback;
+
+    public Animation movementClip(String name, Animation source, float thigh, float shin, float depth) {
+        return playback == null ? source : playback.movementClip(name, source, thigh, shin, depth);
+    }
+
     private boolean idleDisabled, hostAttacking;
 
     /** NPC+ owns the persisted flag. The renderer copies it to this display model. */
     public void setIdleDisabled(boolean disabled) { idleDisabled = disabled; }
+    public boolean groundStride() { return playback != null && playback.groundStride(); }
     public boolean idlePaused() { return playback != null && playback.paused(); }
     public boolean idleDisabled() { return idleDisabled; }
     public void setHostAttacking(boolean attacking) { hostAttacking = attacking; }
