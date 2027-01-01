@@ -1,6 +1,9 @@
 **/.gradle/
 **/build/
 **/lib/
+!/src/main/java/com/dragonblockentities/lib/
+/src/main/java/com/dragonblockentities/lib/*
+!/src/main/java/com/dragonblockentities/lib/*.java
 **/out/
 **/run/
 **/gtnhShared/
