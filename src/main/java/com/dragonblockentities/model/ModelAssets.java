@@ -98,6 +98,10 @@ public final class ModelAssets {
     /** Geometry location: hot-swap folder first, then the mod's own assets. */
     public static net.minecraft.util.ResourceLocation geoLocation(String key) {
         if (isHotSwap(key)) return new net.minecraft.util.ResourceLocation("custom", key + ".geo.json");
+        return packagedGeometry(key);
+    }
+
+    public static net.minecraft.util.ResourceLocation packagedGeometry(String key) {
         SelectedRoster.Look look = SelectedRoster.get(key);
         if (look!=null) key = look.geometry;
         return new net.minecraft.util.ResourceLocation(ModVars.MOD_ID, "geo/" + key + ".geo.json");
@@ -110,6 +114,10 @@ public final class ModelAssets {
                 return new net.minecraft.util.ResourceLocation("custom", key + ".animation.json");
             }
         } catch (Throwable ignored) {}
+        return packagedAnimation(key);
+    }
+
+    public static net.minecraft.util.ResourceLocation packagedAnimation(String key) {
         if ("bardock_xv".equals(key) || "bardock_xv_ssj".equals(key)) key = "bardock_xv";
         else if (SelectedRoster.get(key) != null) key = "selected";
         return new net.minecraft.util.ResourceLocation(ModVars.MOD_ID, "animations/" + key + ".animation.json");

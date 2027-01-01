@@ -6,11 +6,11 @@ import javax.vecmath.Point3f;
 import javax.vecmath.Vector3f;
 
 import net.minecraft.client.renderer.Tessellator;
-import software.bernie.geckolib3.geo.render.built.GeoBone;
-import software.bernie.geckolib3.geo.render.built.GeoCube;
-import software.bernie.geckolib3.geo.render.built.GeoQuad;
-import software.bernie.geckolib3.geo.render.built.GeoVertex;
-import software.bernie.geckolib3.util.MatrixStack;
+import com.dragonblockentities.internal.gecko.geo.render.built.GeoBone;
+import com.dragonblockentities.internal.gecko.geo.render.built.GeoCube;
+import com.dragonblockentities.internal.gecko.geo.render.built.GeoQuad;
+import com.dragonblockentities.internal.gecko.geo.render.built.GeoVertex;
+import com.dragonblockentities.internal.gecko.util.MatrixStack;
 
 /** Extend adjacent sleeve/trouser edges into the open side of a bent joint.
  *  Scratch state belongs to one renderer. No edits to shared GeckoLib geometry. */

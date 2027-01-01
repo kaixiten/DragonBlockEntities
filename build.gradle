@@ -1,6 +1,6 @@
 // DragonBlockEntities - a GeckoLib based Dragon Ball mob mod for Minecraft 1.7.10
-// Requires: Dragon Block C (JinRyuu), JRMCore, JBRA-Client, GeckoLib-Unofficial(1.7.10)
-// Optional: CustomNPC+ (model/animation integration), npcgecko (NPC GeckoLib support)
+// Requires: Dragon Block C (JinRyuu), JRMCore, JBRA-Client
+// Optional: CustomNPC+ (model/animation integration)
 plugins {
     id("com.gtnewhorizons.gtnhconvention")
 }
@@ -9,6 +9,7 @@ version = "0.2.0-public.83"
 project.ext.set("modVersion", version.toString())
 
 
+sourceSets.main.java.srcDir('src/internalAnimation/java')
 sourceSets.main.resources.srcDir('models/resources')
 tasks.named('processResources') {
     from('LICENSE') { into 'META-INF' }
@@ -17,3 +18,35 @@ tasks.named('processResources') {
 }
 
 apply from: 'gradle/public-roster.gradle'
+
+def dbeRuntimeJar = tasks.named('jar', Jar).flatMap { it.archiveFile }
+tasks.register('verifyEmbeddedAnimation') {
+    group = 'verification'
+    inputs.file(dbeRuntimeJar)
+    dependsOn tasks.named('jar')
+    doLast {
+        def forbidden = ['software/bernie/', 'net/geckominecraft/', 'com/eliotlash/',
+                         'com/fasterxml/jackson/', 'software.bernie.', 'required-after:geckolib3']
+        def prefix = 'com/dragonblockentities/internal/gecko/'
+        new java.util.zip.ZipFile(dbeRuntimeJar.get().asFile).withCloseable { archive ->
+            ['core/controller/AnimationController.class', 'resource/GeckoLibCache.class',
+             'file/GeoModelLoader.class', 'molang/MolangParser.class'].each { path ->
+                if (archive.getEntry(prefix + path) == null) throw new GradleException("Missing DBE runtime class " + path)
+            }
+            ['CORE','PORT'].each { component ->
+                if (archive.getEntry("META-INF/licenses/dragonblockentities/GECKOLIB-${component}-MIT.txt") == null)
+                    throw new GradleException("Missing GeckoLib license " + component)
+            }
+            archive.entries().each { entry ->
+                if (!entry.name.endsWith('.class')) return
+                def data = archive.getInputStream(entry).withCloseable { stream ->
+                    new String(stream.bytes, java.nio.charset.StandardCharsets.ISO_8859_1)
+                }
+                if (forbidden.any { data.contains(it) } ||
+                        (entry.name.startsWith(prefix) && data.contains('Lcpw/mods/fml/common/Mod;')))
+                    throw new GradleException("External animation dependency or second @Mod found in " + entry.name)
+            }
+        }
+    }
+}
+tasks.named('check') { dependsOn tasks.named('verifyEmbeddedAnimation') }

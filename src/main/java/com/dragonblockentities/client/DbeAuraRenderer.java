@@ -3,8 +3,8 @@ package com.dragonblockentities.client;
 import com.dragonblockentities.entity.AuraStyle;
 import com.dragonblockentities.entity.DbeMobEntity;
 import org.lwjgl.opengl.GL11;
-import software.bernie.geckolib3.geo.render.built.GeoModel;
-import software.bernie.geckolib3.renderers.geo.IGeoRenderer;
+import com.dragonblockentities.internal.gecko.geo.render.built.GeoModel;
+import com.dragonblockentities.internal.gecko.renderers.geo.IGeoRenderer;
 
 /** Body light and rising sparks. Coordinates are relative to the mob's feet. */
 final class DbeAuraRenderer {

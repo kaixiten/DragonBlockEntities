@@ -8,9 +8,9 @@ import javax.vecmath.Matrix4f;
 import javax.vecmath.Vector4f;
 import net.minecraft.client.renderer.Tessellator;
 import org.lwjgl.opengl.GL11;
-import software.bernie.geckolib3.geo.render.built.GeoCube;
-import software.bernie.geckolib3.geo.render.built.GeoQuad;
-import software.bernie.geckolib3.geo.render.built.GeoVertex;
+import com.dragonblockentities.internal.gecko.geo.render.built.GeoCube;
+import com.dragonblockentities.internal.gecko.geo.render.built.GeoQuad;
+import com.dragonblockentities.internal.gecko.geo.render.built.GeoVertex;
 
 /** Departure pose for the post-launch rear strike only. Render thread only. */
 final class MotionEcho {

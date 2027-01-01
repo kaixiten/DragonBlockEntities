@@ -3,17 +3,17 @@ package com.dragonblockentities.client;
 import com.dragonblockentities.entity.DbeMobEntity;
 import com.dragonblockentities.entity.SelectedRoster;
 import com.dragonblockentities.lib.ModVars;
-import software.bernie.geckolib3.core.IAnimatable;
-import software.bernie.geckolib3.core.builder.Animation;
-import software.bernie.geckolib3.file.AnimationFile;
-import software.bernie.geckolib3.resource.GeckoLibCache;
+import com.dragonblockentities.internal.gecko.core.IAnimatable;
+import com.dragonblockentities.internal.gecko.core.builder.Animation;
+import com.dragonblockentities.internal.gecko.file.AnimationFile;
+import com.dragonblockentities.internal.gecko.resource.GeckoLibCache;
 
 import net.minecraft.util.ResourceLocation;
 
-import software.bernie.geckolib3.core.event.predicate.AnimationEvent;
-import software.bernie.geckolib3.core.processor.IBone;
-import software.bernie.geckolib3.model.AnimatedTickingGeoModel;
-import software.bernie.geckolib3.model.provider.data.EntityModelData;
+import com.dragonblockentities.internal.gecko.core.event.predicate.AnimationEvent;
+import com.dragonblockentities.internal.gecko.core.processor.IBone;
+import com.dragonblockentities.internal.gecko.model.AnimatedTickingGeoModel;
+import com.dragonblockentities.internal.gecko.model.provider.data.EntityModelData;
 
 /**
  * GeckoLib model provider: resolves geo/animation/texture purely from the mob profile, so one
@@ -83,7 +83,7 @@ public class DbeGeoModel<T extends DbeMobEntity> extends AnimatedTickingGeoModel
             ResourceLocation location = moves(SelectedRoster.get(key));
             if (location != null && !"custom".equals(com.dragonblockentities.model.ModelAssets
                     .animationLocation(key).getResourceDomain())) {
-                AnimationFile bank = GeckoLibCache.getInstance().getAnimations().get(location);
+                AnimationFile bank = GeckoLibCache.getInstance().animation(location);
                 Animation clip = bank == null ? null : bank.getAnimation(name);
                 if (clip != null) return clip;
             }
@@ -155,4 +155,3 @@ public class DbeGeoModel<T extends DbeMobEntity> extends AnimatedTickingGeoModel
     }
 
 }
-

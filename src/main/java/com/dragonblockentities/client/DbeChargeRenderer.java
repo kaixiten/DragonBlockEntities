@@ -11,10 +11,10 @@ import com.dragonblockentities.entity.DbeMobEntity;
 import com.dragonblockentities.skill.KiColor;
 import com.dragonblockentities.skill.Skill;
 import org.lwjgl.opengl.GL11;
-import software.bernie.geckolib3.geo.render.built.GeoBone;
-import software.bernie.geckolib3.geo.render.built.GeoCube;
-import software.bernie.geckolib3.geo.render.built.GeoQuad;
-import software.bernie.geckolib3.geo.render.built.GeoVertex;
+import com.dragonblockentities.internal.gecko.geo.render.built.GeoBone;
+import com.dragonblockentities.internal.gecko.geo.render.built.GeoCube;
+import com.dragonblockentities.internal.gecko.geo.render.built.GeoQuad;
+import com.dragonblockentities.internal.gecko.geo.render.built.GeoVertex;
 
 /** Capture GeckoLib palm vertices before its software matrix stack is popped. */
 public final class DbeChargeRenderer {

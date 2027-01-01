@@ -19,15 +19,15 @@ import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
-import software.bernie.geckolib3.core.AnimationState;
-import software.bernie.geckolib3.core.IAnimatable;
-import software.bernie.geckolib3.core.IAnimationTickable;
-import software.bernie.geckolib3.core.PlayState;
-import software.bernie.geckolib3.core.builder.AnimationBuilder;
-import software.bernie.geckolib3.core.controller.AnimationController;
-import software.bernie.geckolib3.core.event.predicate.AnimationEvent;
-import software.bernie.geckolib3.core.manager.AnimationData;
-import software.bernie.geckolib3.core.manager.AnimationFactory;
+import com.dragonblockentities.internal.gecko.core.AnimationState;
+import com.dragonblockentities.internal.gecko.core.IAnimatable;
+import com.dragonblockentities.internal.gecko.core.IAnimationTickable;
+import com.dragonblockentities.internal.gecko.core.PlayState;
+import com.dragonblockentities.internal.gecko.core.builder.AnimationBuilder;
+import com.dragonblockentities.internal.gecko.core.controller.AnimationController;
+import com.dragonblockentities.internal.gecko.core.event.predicate.AnimationEvent;
+import com.dragonblockentities.internal.gecko.core.manager.AnimationData;
+import com.dragonblockentities.internal.gecko.core.manager.AnimationFactory;
 
 import JinRyuu.DragonBC.common.Npcs.EntityDBC;
 

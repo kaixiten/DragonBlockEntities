@@ -9,7 +9,6 @@ import com.dragonblockentities.entity.AuraStyle;
 import com.dragonblockentities.entity.DbeMobEntity;
 import com.dragonblockentities.entity.MobProfile;
 
-import net.geckominecraft.client.renderer.GlStateManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
@@ -19,12 +18,12 @@ import net.minecraftforge.client.event.RenderLivingEvent;
 import net.minecraftforge.common.MinecraftForge;
 import org.apache.commons.lang3.tuple.Pair;
 
-import software.bernie.geckolib3.geo.render.built.GeoBone;
-import software.bernie.geckolib3.geo.render.built.GeoCube;
-import software.bernie.geckolib3.geo.render.built.GeoModel;
-import software.bernie.geckolib3.renderers.geo.GeoEntityRenderer;
-import software.bernie.geckolib3.renderers.geo.IGeoRenderer;
-import software.bernie.geckolib3.util.MatrixStack;
+import com.dragonblockentities.internal.gecko.geo.render.built.GeoBone;
+import com.dragonblockentities.internal.gecko.geo.render.built.GeoCube;
+import com.dragonblockentities.internal.gecko.geo.render.built.GeoModel;
+import com.dragonblockentities.internal.gecko.renderers.geo.GeoEntityRenderer;
+import com.dragonblockentities.internal.gecko.renderers.geo.IGeoRenderer;
+import com.dragonblockentities.internal.gecko.util.MatrixStack;
 
 /**
  * GeckoLib entity renderer shared by every mob of the mod.
@@ -122,12 +121,6 @@ public class DbeGeoRenderer<T extends DbeMobEntity> extends GeoEntityRenderer<T>
         return angles;
     }
 
-    // Let the hit animation carry the reaction without a full-body red overlay.
-    @Override
-    protected boolean setDoRenderBrightness(T entity, float partialTicks) {
-        return false;
-    }
-
     @Override
     public void renderEarly(GeoModel model, T animatable, float ticks, float red, float green, float blue, float alpha) {
         this.lastPartialTicks = ticks;
@@ -140,13 +133,13 @@ public class DbeGeoRenderer<T extends DbeMobEntity> extends GeoEntityRenderer<T>
         float sy = s.length >= 3 ? s[1] : s[0];
         float sz = s.length >= 3 ? s[2] : s[0];
         if (sx != 1.0F || sy != 1.0F || sz != 1.0F) {
-            GlStateManager.scale(sx, sy, sz);
+            GL11.glScalef(sx, sy, sz);
         }
         // The model matrix already scales this translation. Imported soles can
         // sit on either side of the local origin.
         float minY = DbeGeoModel.modelMinY(animatable.currentModelKey());
         if (Math.abs(minY) > 0.01F) {
-            GlStateManager.translate(0.0F, -minY / 16.0F, 0.0F);
+            GL11.glTranslatef(0.0F, -minY / 16.0F, 0.0F);
         }
         DbeAuraRenderer.render(this, model, animatable, yaw, ticks);
         // Only the opaque skin pass owns the snapshot, never an aura overlay.
@@ -206,14 +199,14 @@ public class DbeGeoRenderer<T extends DbeMobEntity> extends GeoEntityRenderer<T>
             seams.draw(tessellator, bone, parentTransform, parentNormal, stack, red, green, blue, alpha);
             for (GeoCube cube : new ArrayList<GeoCube>(bone.childCubes)) {
                 stack.push();
-                GlStateManager.pushMatrix();
+                GL11.glPushMatrix();
                 try {
                     renderCube(tessellator, cube, red, green, blue, alpha);
                     if (capture != null) capture.save(cube, stack.getModelMatrix());
                 } catch (Exception ignored) {
                     // 与 GeckoLib 默认实现一致：单个坏方块不拖垮整帧
                 } finally {
-                    GlStateManager.popMatrix();
+                    GL11.glPopMatrix();
                     stack.pop();
                 }
             }

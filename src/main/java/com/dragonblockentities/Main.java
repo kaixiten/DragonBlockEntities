@@ -16,13 +16,13 @@ import cpw.mods.fml.common.event.FMLServerStartingEvent;
  * Dragon Block Entities - Dragon Ball mobs with GeckoLib (Bedrock) animations and skills.
  *
  * <p>Content is renovated from "Ninjin Entities" (Hedaox, GPL-3). The render/animation layer is
- * GeckoLib-Unofficial for 1.7.10; the combat/stat layer is Dragon Block C.</p>
+ * an embedded adaptation of GeckoLib-Unofficial for 1.7.10; the combat/stat layer is Dragon Block C.</p>
  */
 @Mod(
     modid = ModVars.MOD_ID,
     name = ModVars.MOD_NAME,
     version = ModVars.MOD_VERSION,
-    dependencies = "required-after:jinryuudragonblockc;required-after:geckolib3;after:customnpcs")
+    dependencies = "required-after:jinryuudragonblockc;after:customnpcs")
 public class Main {
 
     @Instance(ModVars.MOD_ID)

@@ -3,7 +3,7 @@
 	"modList": [{
 		"modid": "${modId}",
 		"name": "${modName}",
-		"description": "Dragon Ball mobs with GeckoLib animations and skills. Requires Dragon Block C and GeckoLib.",
+		"description": "Dragon Ball mobs with GeckoLib animations and skills. Requires Dragon Block C. Animation runtime included.",
 		"version": "${modVersion}",
 		"mcversion": "${minecraftVersion}",
 		"url": "https://github.com/kaixiten/DragonBlockEntities",

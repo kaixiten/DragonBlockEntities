@@ -27,9 +27,8 @@ Use the Gradle wrapper with JDK 25. The Minecraft toolchain also needs Java 8. T
 | `DragonBlockC-v1.4.85.jar` | Minecraft 1.7.10 combat integration |
 | `JBRA-Client-v1.6.52.jar` | Client rendering integration |
 | `CustomNPC-Plus-1.11.1.jar` | Development classpath for the optional NPC integration |
-| `geckolib-fork-dev.jar` | Deobfuscated development build of [GeckoLib 3 for 1.7.10](https://github.com/Goodbird-git/Geckolib3-1.7.10) |
 
-Build the GeckoLib port separately with its own wrapper and rename the development JAR for the classpath above. Install the corresponding runtime GeckoLib JAR when playing. The build here was checked with the maintainer's local development fork. Compatibility with a fresh upstream build has not been independently tested.
+DBE includes its own animation runtime in `com.dragonblockentities.internal.gecko`. No separate GeckoLib JAR is needed for DBE. Keep it if another mod requires it.
 
 On Windows, open PowerShell in the repository root and run the Gradle wrapper.
 

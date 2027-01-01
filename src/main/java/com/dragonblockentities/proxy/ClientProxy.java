@@ -6,12 +6,26 @@ import com.dragonblockentities.client.SelfTest;
 import com.dragonblockentities.client.ThrowOrbit;
 import com.dragonblockentities.client.DbeSpiritMoteRenderer;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraft.client.resources.IReloadableResourceManager;
+import net.minecraft.client.resources.IResourceManager;
+import net.minecraft.client.resources.IResourceManagerReloadListener;
+import com.dragonblockentities.internal.gecko.resource.GeckoLibCache;
 
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 
 /** Client side of the mod. */
-public class ClientProxy extends CommonProxy {
+public class ClientProxy extends CommonProxy implements IResourceManagerReloadListener {
+
+    @Override
+    public void onResourceManagerReload(IResourceManager resources) {
+        GeckoLibCache.getInstance().reload(resources);
+    }
+
+    @cpw.mods.fml.common.eventhandler.SubscribeEvent
+    public void onWorldUnload(net.minecraftforge.event.world.WorldEvent.Unload event) {
+        if (event.world.isRemote) GeckoLibCache.getInstance().clearOverrides();
+    }
 
     @Override
     public void preInit(FMLPreInitializationEvent event) {
@@ -38,6 +52,11 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void init(FMLInitializationEvent event) {
         super.init(event);
+        IResourceManager resources = net.minecraft.client.Minecraft.getMinecraft().getResourceManager();
+        if (resources instanceof IReloadableResourceManager) {
+            ((IReloadableResourceManager) resources).registerReloadListener(this);
+        }
+        MinecraftForge.EVENT_BUS.register(this);
         // warm the rig map so the first render frame does not stall
         com.dragonblockentities.lib.DbeLog.info("rig entries: " + RigData.size());
         SelfTest.maybeInstall();
