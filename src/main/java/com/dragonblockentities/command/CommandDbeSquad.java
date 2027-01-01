@@ -54,7 +54,7 @@ public final class CommandDbeSquad extends CommandBase {
         }
         int n=add?1:args.length-1;
         if(!add && !team.isEmpty() || team.size()+n>4) throw new CommandException("command.dbesquad.exists");
-        ChunkCoordinates center=sender.getPlayerCoordinates();
+        ChunkCoordinates center=SpawnOptions.center(sender, w);
         List<DbeMobEntity> plan=new ArrayList<>();
         for(int i=0;i<n;i++) {
             String key=args[add?2:i+1];

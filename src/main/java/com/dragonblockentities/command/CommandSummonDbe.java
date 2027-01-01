@@ -67,7 +67,7 @@ public class CommandSummonDbe extends CommandBase {
         String team = args.length >= 3 ? args[2] : "";
         World world = sender.getEntityWorld();
         int spawned = 0;
-        net.minecraft.util.ChunkCoordinates centre = sender.getPlayerCoordinates();
+        net.minecraft.util.ChunkCoordinates centre = SpawnOptions.center(sender, world);
         double radius = count == 1 ? 2 : Math.max(6, count * .6);
         for (int i = 0; i < count; i++) {
             DbeMobEntity mob = SelectedRoster.create(args[0], world);
