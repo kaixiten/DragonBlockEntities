@@ -66,12 +66,10 @@ public class DbeGeoModel<T extends DbeMobEntity> extends AnimatedTickingGeoModel
         AnimationFile model = GeckoLibCache.getInstance().animation(base);
         if (model == null) return null;
         String linked = mob.linkedMeleeClip(name);
-        if (linked != null) {
-            Animation segment = model.getAnimation(linked);
-            if (segment != null) return segment;
-        }
-        Animation direct = model.getAnimation(name);
         boolean custom = "custom".equals(base.getResourceDomain());
+        if (linked != null && model.getAnimation(linked) != null)
+            return custom ? model.getAnimation(linked) : segment(model, mob, name, linked);
+        Animation direct = model.getAnimation(name);
         if (direct != null && custom) return direct;
         if (direct != null && ("walk".equals(name) || "run".equals(name) || "jump".equals(name)))
             return fittedStride(mob, name, direct);
@@ -97,8 +95,9 @@ public class DbeGeoModel<T extends DbeMobEntity> extends AnimatedTickingGeoModel
 
     private static Animation segment(AnimationFile bank, DbeMobEntity mob, String name, String linked) {
         Animation clip = MeleeSegments.get(bank, name, linked);
-        if (clip == null || !"pair_link_10".equals(linked)) return clip;
-        String from = mob.finisherEntry();
+        if (clip == null) return null;
+        String from = "pair_link_10".equals(linked) ? mob.finisherEntry()
+                : FinishingMotion.roundhouseEntry(name, linked);
         if (from == null) return clip;
         return FinishingMotion.connect(MeleeSegments.get(bank, name, from), clip, name, mob.flyingPose());
     }

@@ -290,11 +290,11 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         return FighterCombo.finisher(action) ? LINKED[LINKED.length - 1] : LINKED[beat];
     }
 
-    /** Last pose seen before a short route's closing strike, on the existing action packet. */
+    /** Entry into the finishing move, including the ninth link of the long route. */
     public String finisherEntry() {
         int frame = dataWatcher.getWatchableObjectInt(DW_ACTION_ID);
         int beat = EntitySync.linkedBeat(frame);
-        if (beat < 2 || beat >= LINKED.length - 1 || !FighterCombo.finisher(ActionIds.name(EntitySync.clip(frame))))
+        if (beat < 2 || beat >= LINKED.length || !FighterCombo.finisher(ActionIds.name(EntitySync.clip(frame))))
             return null;
         if (beat == 3) return "pair_reply_2";
         if (beat == 8) return "pair_reply_7";
