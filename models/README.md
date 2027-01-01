@@ -9,3 +9,5 @@ The files in this directory are covered by [GPLv3](LICENSE). Credits to Hedaox f
 * `jinryuudragonbc:` points to a skin supplied by the user's installed Dragon Block C. The six corresponding bipeds use a generic articulated rig. Those skins are not bundled here.
 
 Run `node tools/animgen/melee-banks.cjs` followed by `node tools/animgen/generate.mjs` from the repository root to regenerate the animation files. Use `--check` on each command to verify the checked-in files without editing them.
+
+Run `./gradlew verifyPublicRoster` to check the public IDs, base and variant lists, rig mappings and texture sizes. The check also runs with the standard build. DBC supplies six of the skins at runtime.

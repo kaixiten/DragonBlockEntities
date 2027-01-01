@@ -1,0 +1,68 @@
+import groovy.json.JsonSlurper
+import java.security.MessageDigest
+
+// Check editable sources before build-time texture packing.
+def rosterDir = file('models/resources/assets/dragonblockentities')
+tasks.register('verifyPublicRoster') {
+    group = 'verification'
+    description = 'Check the public character list, geometry, rigs and skin sizes.'
+    inputs.dir(rosterDir)
+    doLast {
+        def check = { boolean ok, String message ->
+            if (!ok) throw new GradleException(message)
+        }
+        def lines = { String path ->
+            new File(rosterDir, path).readLines('UTF-8').findAll { !it.trim().isEmpty() }
+        }
+        def same = { expected, actual, label ->
+            def missing = expected.toSet() - actual.toSet()
+            def extra = actual.toSet() - expected.toSet()
+            check(missing.isEmpty() && extra.isEmpty() && actual.size() == expected.size(),
+                label + ' mismatch (check duplicates). Missing ' + missing + ', extra ' + extra)
+        }
+        def entries = [:]
+        lines('selected.tsv').eachWithIndex { line, i ->
+            def row = line.split('\t', -1)
+            check(row.length == 13 && row[0] ==~ /[a-z0-9_]+/ && row[1] == row[0] &&
+                row[11] in ['base', 'variant'], 'Invalid selected.tsv line ' + (i + 1))
+            check(entries.put(row[0], row) == null, 'Duplicate appearance ' + row[0])
+        }
+        def keys = entries.keySet()
+        def canonical = keys.sort().join('\n') + '\n'
+        def digest = MessageDigest.getInstance('SHA-256').digest(canonical.getBytes('UTF-8')).encodeHex()
+        check(digest.toString() == '7870d5a1a262bf1af0e4c7921bc4ff2a04f8bf6ef92d10ae64a7631c18375214',
+            'Unexpected public appearance list. Review distribution rights before changing the roster.')
+        def external = entries.findAll { key, row -> row[12].contains(':') }
+        external.each { key, row ->
+            check(row[12] ==~ /jinryuudragonbc:npcs\/[A-Za-z0-9_]+\.png/, 'Unexpected skin reference for ' + key)
+        }
+        def base = entries.findAll { key, row -> row[11] == 'base' }.keySet()
+        def local = keys - external.keySet()
+        same(base, lines('models.txt'), 'Base models')
+        same(base.intersect(local), lines('skins.txt'), 'Base skins')
+        same(keys.collect { it + '.geo.json' }, new File(rosterDir, 'geo').list().toList(), 'Geometry')
+        same(local.collect { it + '.png' }, new File(rosterDir, 'textures/entity').list().toList(), 'Skins')
+
+        def rigs = new JsonSlurper().parse(new File(rosterDir, 'rigmap.json'), 'UTF-8').models
+        same(keys, rigs*.key, 'Rigs')
+        rigs.each { rig ->
+            def file = new File(rosterDir, 'geo/' + rig.key + '.geo.json')
+            def geometry = new JsonSlurper().parse(file, 'UTF-8')['minecraft:geometry'][0]
+            def bones = geometry.bones*.name.toSet()
+            def missing = (rig.roles.values().toList() + rig.tail).toSet() - bones
+            check(missing.isEmpty(), rig.key + ' is missing bones ' + missing)
+            if (local.contains(rig.key)) {
+                new File(rosterDir, 'textures/entity/' + rig.key + '.png').withDataInputStream { input ->
+                    check(input.readLong() == -8552249625308161526L && input.readInt() == 13 &&
+                        input.readInt() == 0x49484452, 'Invalid PNG header for ' + rig.key)
+                    check(input.readInt() == geometry.description.texture_width &&
+                        input.readInt() == geometry.description.texture_height, 'Wrong skin dimensions for ' + rig.key)
+                }
+            }
+        }
+        logger.lifecycle('Verified {} appearances, {} base models, {} local skins and {} DBC references.',
+            keys.size(), base.size(), local.size(), external.size())
+    }
+}
+
+tasks.named('check') { dependsOn 'verifyPublicRoster' }

@@ -15,3 +15,5 @@ tasks.named('processResources') {
     from('models/LICENSE') { into 'META-INF'; rename { 'LICENSE-models' } }
     from('NOTICE.md') { into 'META-INF' }
 }
+
+apply from: 'gradle/public-roster.gradle'
