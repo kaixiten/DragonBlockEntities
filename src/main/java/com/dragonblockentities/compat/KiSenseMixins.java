@@ -13,9 +13,12 @@ public final class KiSenseMixins implements ILateMixinLoader {
     @Override public String getMixinConfig() { return "mixins.dbe.sense.json"; }
 
     @Override public List<String> getMixins(Set<String> mods) {
-        List<String> mixins = new ArrayList<>(3);
+        List<String> mixins = new ArrayList<>(4);
         mixins.add("WideHit");
-        if (FMLCommonHandler.instance().getSide().isClient()) mixins.add("LargeHealth");
+        if (FMLCommonHandler.instance().getSide().isClient()) {
+            mixins.add("LargeHealth");
+            if (mods.contains("customnpcs")) mixins.add("NpcAuraPass");
+        }
         if (mods.contains("customnpcs")) mixins.add("GuardedNpcHit");
         return mixins;
     }

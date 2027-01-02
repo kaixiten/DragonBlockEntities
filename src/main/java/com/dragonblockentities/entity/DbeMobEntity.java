@@ -382,13 +382,31 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         return burstTicks() > 0 ? 1 : 0;
     }
 
+    // A transformation pose can outlast its synced burst. Keep its fade on
+    // the same side of the water pass without extending the actual effect.
+    @cpw.mods.fml.relauncher.SideOnly(cpw.mods.fml.relauncher.Side.CLIENT)
+    private int auraFinishUntil;
+
+    @cpw.mods.fml.relauncher.SideOnly(cpw.mods.fml.relauncher.Side.CLIENT)
+    public boolean hasRenderAura() {
+        if (!isEntityAlive()) return false;
+        int windup = forms.remaining();
+        if (windup > 0 && !forms.returningToBase()) {
+            auraFinishUntil = ticksExisted + windup + FighterForms.FINISH_TICKS;
+            return true;
+        }
+        if (ticksExisted < auraFinishUntil || auraScale() > 0 || kaiokenActive() || kaiokenWave()) return true;
+        // The wake interpolates between the previous and current ticks.
+        return (rushGlow(0) > .01F || rushGlow(1) > .01F) && hasAnyAura();
+    }
+
     // Translucent water is drawn after pass 0, even when the water is far
     // behind the fighter. Its fog overwrites any flame that did not write
     // depth. Keep the aura and the opaque body together, in one Forge pass.
     @Override
     @cpw.mods.fml.relauncher.SideOnly(cpw.mods.fml.relauncher.Side.CLIENT)
     public boolean shouldRenderInPass(int pass) {
-        return pass == (!isInWater() && auraScale() > 0 ? 1 : 0);
+        return pass == (!isInWater() && hasRenderAura() ? 1 : 0);
     }
 
     public void auraBurst(int ticks) {
