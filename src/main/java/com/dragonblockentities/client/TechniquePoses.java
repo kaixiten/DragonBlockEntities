@@ -18,9 +18,9 @@ final class TechniquePoses {
     static final Animation RAIN_AIR = rain(true);
 
     private final double[] ticks;
-    private final Animation clip = new Animation();
+    final Animation clip = new Animation();
 
-    private TechniquePoses(String name, double... ticks) {
+    TechniquePoses(String name, double... ticks) {
         this.ticks = ticks;
         clip.animationName = name;
         clip.animationLength = ticks[ticks.length - 1];
@@ -101,13 +101,13 @@ final class TechniquePoses {
         arm.positionKeyFrames = new VectorKeyFrameList<>(samples(new double[ticks.length]), samples(up), samples(z));
     }
 
-    private void hinge(String name, double... pitch) {
+    void hinge(String name, double... pitch) {
         double[] angles = new double[pitch.length * 3];
         for (int i = 0; i < pitch.length; i++) angles[3*i] = pitch[i];
         joint(name, angles);
     }
 
-    private BoneAnimation joint(String name, double... xyz) {
+    BoneAnimation joint(String name, double... xyz) {
         if (xyz.length != 3*ticks.length) throw new IllegalArgumentException(name);
         boolean root = "root".equals(name);
         BoneAnimation b = new BoneAnimation();

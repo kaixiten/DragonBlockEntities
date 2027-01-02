@@ -67,6 +67,7 @@ public class DbeGeoModel<T extends DbeMobEntity> extends AnimatedTickingGeoModel
         ResourceLocation base = getAnimationFileLocation((T)mob);
         AnimationFile model = GeckoLibCache.getInstance().animation(base);
         if (model == null) return null;
+        if (FootworkRush.applies(mob, name)) return FootworkRush.get(name, mob.flyingPose());
         String linked = mob.linkedMeleeClip(name);
         boolean custom = "custom".equals(base.getResourceDomain());
         if (linked != null && model.getAnimation(linked) != null)
@@ -155,6 +156,15 @@ public class DbeGeoModel<T extends DbeMobEntity> extends AnimatedTickingGeoModel
 
         IBone head = getAnimationProcessor().getBone(rig.head);
         String action = entity.isActionLocked() ? entity.getCurrentAction() : null;
+        if (KiBarrier.ACTION.equals(action)) {
+            // The arms retain the brace as the hips drive the advance.
+            float lean = entity.barrierLean((float)event.getPartialTick());
+            tilt("waist", -lean);
+            tilt(rig.head, lean*.65F);
+            tilt(rig.legLeft, -lean*.67F);
+            tilt(rig.legRight, -lean*1.22F);
+            return;
+        }
         if ("ki_rain".equals(action)) {
             float time = KiRain.poseTick(entity, (float)event.getPartialTick());
             float lean = (float)Math.toRadians(entity.pressPitch()) * KiRainFx.thrust(time);
@@ -198,7 +208,7 @@ public class DbeGeoModel<T extends DbeMobEntity> extends AnimatedTickingGeoModel
             }
             return;
         }
-        if (action != null && action.startsWith("exchange_")) return;
+        if (action != null && (action.startsWith("exchange_") || FootworkRush.applies(entity, action))) return;
         if (entity.flyingPose() && (entity.steadyGlide() || entity.preparingFlyingPunch() || "dash_front".equals(action))) {
             // Waist and legs rotate around separate hip pivots on the DBE rig.
             float slope = entity.flightSlope((float)event.getPartialTick());
@@ -208,7 +218,7 @@ public class DbeGeoModel<T extends DbeMobEntity> extends AnimatedTickingGeoModel
             return;
         }
         // These full-body clips own the gaze and legs while changing direction.
-        if (KiBarrier.ACTION.equals(action) || "wolf_fang".equals(action) || "time_skip".equals(action) || entity.holdingPunchPose() || entity.performingPair() || "hammer_throw".equals(action) || "hammer_catch".equals(action) || "guard".equals(action) || "guard_hit".equals(action)
+        if ("wolf_fang".equals(action) || "time_skip".equals(action) || entity.holdingPunchPose() || entity.performingPair() || "hammer_throw".equals(action) || "hammer_catch".equals(action) || "guard".equals(action) || "guard_hit".equals(action)
                 || "air_slip_up".equals(action) || "air_slip_down".equals(action)
                 || "air_recover".equals(action) || "hit_floor".equals(action)
                 || "lift_dash".equals(action) || "air_hammer".equals(action)

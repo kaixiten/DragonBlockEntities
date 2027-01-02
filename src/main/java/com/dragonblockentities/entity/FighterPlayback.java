@@ -196,6 +196,10 @@ final class FighterPlayback {
         if (linked) controller.transitionLengthTicks = .25;
         else if (press) controller.transitionLengthTicks = held ? 2 : 1;
         else if (instant || "blink_reply".equals(action)) controller.transitionLengthTicks = 0;
+        // Give the running stride time to settle into the chamber. The
+        // footwork clips account for this blend before the contact tick.
+        else if (("rush_jabs".equals(action) || "rush_kick".equals(action))
+                && mob.basicMeleeSet() == MeleeBank.FOOTWORK.basicIndex()) controller.transitionLengthTicks = .85;
         else controller.transitionLengthTicks = quick ? .35 : 2;
 
         double speed;
