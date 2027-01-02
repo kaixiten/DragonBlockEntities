@@ -267,6 +267,15 @@ public final class NpcBrain {
     /** Honor existing guards, assists, casts and chained contacts before picking a new move. */
     private State committedAction(EntityLivingBase target) {
         if (mob.reaction.preparing()) return State.GUARD;
+        if (KiBarrier.remaining(mob) > 0) {
+            // Prefer closing behind a live barrier to holding a ranged lane.
+            // Target selection, squad orders and loss of sight still apply.
+            alertTicks = 0;
+            if (hiddenTicks > 0) return State.CHASE;
+            if (mob.getDistanceToEntity(target) <= DbeMobEntity.MELEE_ENTER_DISTANCE
+                    && Math.abs(mob.posY - target.posY) <= .79 && mob.air.aligned(target)) return State.MELEE;
+            return mob.hasFlightAbility() && !mob.isRiding() ? State.FLY : State.CHASE;
+        }
         if (mob.squad.active() && target instanceof EntityPlayer && hiddenTicks==0
                 && mob.squad.support((EntityPlayer)target)) return State.SUPPORT;
         if (mob.hammer != null || mob.isActionLocked() && DbeHammer.THROW.equals(mob.getCurrentAction()))

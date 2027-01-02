@@ -13,6 +13,7 @@ final class ClientMotion {
     private int heardCast = -1;
     private int punchHold, replyHold, glideGrace;
     private float slope, previousSlope, glow, previousGlow;
+    private float guardLean, previousGuardLean;
     private float yaw, previousYaw;
     private boolean steering;
 
@@ -23,6 +24,7 @@ final class ClientMotion {
     float slope() { return slope; }
     float slope(float partial) { return previousSlope + (slope - previousSlope) * partial; }
     float glow(float partial) { return previousGlow + (glow - previousGlow) * partial; }
+    float guardLean(float partial) { return previousGuardLean + (guardLean - previousGuardLean) * partial; }
     float yaw(float partial) { return previousYaw + (yaw - previousYaw) * partial; }
 
     /** Called just before vanilla travel. Return the remaining interpolation ticks. */
@@ -86,6 +88,12 @@ final class ClientMotion {
         else if (punchHold > 0) punchHold--;
 
         boolean glide = mob.steadyGlide() || dash || mob.preparingFlyingPunch() && glow > 0;
+        previousGuardLean = guardLean;
+        if (KiBarrier.ACTION.equals(action) && mob.flyingPose()) {
+            double climb = Math.atan2(mob.posY - mob.prevPosY, Math.max(.01, flat));
+            double lean = MathHelper.clamp_double(.93 - climb*.80, .16, 1.23) * Math.min(1, flat/.50);
+            guardLean += .36F * (lean - guardLean);
+        } else guardLean = 0;
         previousGlow = glow;
         if (glide && flat > .22 && flat < 2.8) glow = Math.min(1, glow + .62F);
         else if (!glide || glideGrace <= 1) glow = Math.max(0, glow - (mob.isActionLocked() && !dash ? .85F : .44F));

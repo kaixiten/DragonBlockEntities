@@ -16,6 +16,7 @@ public final class KiBarrier {
 
     private int readyAt;
     private double capacity, left;
+    private double advanceSpeed;
 
     public static float strength(DbeMobEntity mob) {
         if (remaining(mob) <= 0) return 0;
@@ -68,6 +69,7 @@ public final class KiBarrier {
                 || !mob.startAction(ACTION, DURATION)) return false;
         shield.readyAt = body.ticksExisted + DURATION + COOLDOWN;
         shield.left = shield.capacity = Math.max(1, body.getMaxHealth() * .20);
+        shield.advanceSpeed = 0;
         shield.sync(mob);
         body.worldObj.playSoundAtEntity(body, "jinryuudragonbc:DBC3.force", .55F, .68F);
         return true;
@@ -160,6 +162,27 @@ public final class KiBarrier {
             shield.sync(mob);
         }
         if (body == mob) mob.brain().retaliate(caster);
+    }
+
+    // Move the guarded body, never the collision sphere on its own. Approach
+    // the opponent's altitude and stop at arm's length instead of snapping to
+    // the target or spending a dash while the guard owns the action channel.
+    void advance(DbeMobEntity mob, EntityLivingBase target) {
+        double dx = target.posX - mob.posX, dz = target.posZ - mob.posZ;
+        double flat = Math.hypot(dx, dz);
+        double forward = Math.max(0, flat - 1.52);
+        double lift = target.posY - mob.posY;
+        double distance = Math.hypot(forward, lift);
+        mob.motionX = mob.motionY = mob.motionZ = mob.fallDistance = 0;
+        if (distance < .02 || !mob.canEntityBeSeen(target)) {
+            advanceSpeed = 0;
+            return;
+        }
+        advanceSpeed = Math.min(.84, Math.min(advanceSpeed + .14, Math.sqrt(.28 * distance)));
+        double t = Math.min(1, advanceSpeed / distance);
+        double scale = t * forward / Math.max(flat, .001);
+        mob.moveInFlight(dx * scale, lift * t, dz * scale);
+        if (mob.isCollidedHorizontally || mob.isCollidedVertically) advanceSpeed = 0;
     }
 
     private static Vec3 center(EntityLivingBase body) {

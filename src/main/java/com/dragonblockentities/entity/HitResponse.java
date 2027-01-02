@@ -15,6 +15,7 @@ import net.minecraft.util.Vec3;
 final class HitResponse {
     private static final int NPC_BREAK = 40, PLAYER_BREAK = 20, PRESSURE_WINDOW = 30;
     private static final float FLINCH = .015F, PLAYER_HEAVY = .10F;
+    private static final float NPC_BREAK_FRACTION = .099999F;
     private float playerStrain;
     private int strainTicks, footing;
     private boolean playerLaunch, pendingSlip, collided, spinningThrow;
@@ -221,6 +222,7 @@ final class HitResponse {
         return mob.onGround && (underBeam() || dbcWave != null);
     }
     boolean holdingGround() { return stopTicks > 0 || staggered() || underBeam() || forceTicks>0; }
+    boolean canHoldGuardHeight() { return !staggered() && !underBeam() && forceTicks == 0; }
 
     void kiImpulse(double x,double y,double z,boolean stream) {
         if (playerLaunch || spinningThrow || broken) return;
@@ -393,7 +395,7 @@ final class HitResponse {
         mob.duel.struck(player, false);
         noteMelee(player);
         if (blocked) {
-            stopTravel(2);
+            stopTravel(2, true);
             closeGuard = tapGuard = false;
             clearPressure();
             mob.startAction("guard_hit", 3);
@@ -461,6 +463,19 @@ final class HitResponse {
         meleeUntil = mob.ticksExisted + 240;
     }
 
+    // Damage, threat and meter gain have already been applied. Let a fighter
+    // close through light scatter, but keep counting it towards the same break
+    // budget as any other unguarded NPC hit. Hovering alone is not a dash.
+    boolean rideThroughRain(float damage) {
+        if (!(damage > 0) || !mob.chaseFlight() || !mob.isFlightActive()
+                || occupied() || holdingGround() || broken || playerLaunch) return false;
+        float fraction = damage / Math.max(1F, mob.getMaxHealth());
+        if (fraction >= FLINCH || spent + fraction >= NPC_BREAK_FRACTION) return false;
+        spent += fraction;
+        guardCooldown = Math.max(guardCooldown, 35);
+        return true;
+    }
+
     void hit(EntityLivingBase attacker, float damage, boolean direct, boolean blocked, float incoming) {
         if (damage <= 0) return;
         breakAt = 0;
@@ -496,7 +511,7 @@ final class HitResponse {
         closeGuard = false;
         int pause = punish ? 3 : blocked ? 6 : attacker instanceof DbeMobEntity ? 5 : 8;
         if (!valid && player && attacking()) return;
-        stopTravel(pause);
+        stopTravel(pause, valid && blocked && direct);
         if (!valid) return;
 
         if (blocked) {
@@ -514,7 +529,7 @@ final class HitResponse {
 
         // Keep the NPC duel budget and timing independent of the player combo.
         spent += fraction;
-        boolean shatter = spent >= .099999F;
+        boolean shatter = spent >= NPC_BREAK_FRACTION;
         boolean heavy = fraction >= .05F;
         // Simultaneous NPC punches trade in the final two windup ticks.
         if (!shatter && direct && attacker instanceof DbeMobEntity && !heavy
@@ -726,7 +741,11 @@ final class HitResponse {
     }
 
     private void stopTravel(int pause) {
-        mob.stopForImpact();
+        stopTravel(pause, false);
+    }
+
+    private void stopTravel(int pause, boolean guarded) {
+        mob.stopForImpact(guarded && canHoldGuardHeight());
         riposteTarget = -1;
         stopTicks = Math.max(stopTicks, pause);
         if (guard > 0 || counter > 0 || "guard_hit".equals(mob.getCurrentAction()) && mob.isActionLocked()) {

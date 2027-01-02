@@ -1252,11 +1252,15 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
     }
 
     void stopForImpact() {
+        stopForImpact(false);
+    }
+
+    void stopForImpact(boolean preserveHover) {
         spiritRecovery = 0;
         // Clearing the path alone leaves the current move request and dash alive.
         motionX = motionZ = 0;
         moveForward = moveStrafing = 0;
-        airHoverTicks = 0;
+        if (!preserveHover || onGround) airHoverTicks = 0;
         getNavigator().clearPathEntity();
         getMoveHelper().setMoveTo(posX, posY, posZ, 0);
         if (scriptedMode == 2 || scriptedMode == 3) {
@@ -1436,7 +1440,7 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         // knockback) already arrives through the tracker's position interpolation.
         if (worldObj.isRemote && flyingPose()) {
             x = y = z = motionX = motionY = motionZ = fallDistance = 0;
-        } else if (!worldObj.isRemote && air.holdHeight() && !inScriptedMove) {
+        } else if (!worldObj.isRemote && !inScriptedMove && (air.holdHeight() || holdingAirStance())) {
             y = motionY = 0;
             fallDistance = 0;
         }
@@ -1803,6 +1807,20 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         velocityChanged = true;
     }
 
+    // A guard occupies the action controller. It does not cancel an existing
+    // hover. Never turn an ordinary jump or an incoming launch into flight.
+    private boolean holdingAirStance() {
+        if (airHoverTicks <= 0 || onGround || !isActionLocked() || !hasFlightAbility()
+                || getAttackTarget() == null || scriptedTicks > 0 || isRiding() || beingThrown() || grab.held()
+                || evasion.active()) return false;
+        String action = getCurrentAction();
+        // A blocked blow pauses movement, but its brief hit stop is not a launch.
+        if ("guard_hit".equals(action)) return reaction.canHoldGuardHeight();
+        if (reaction.holdingGround()) return false;
+        return "guard".equals(action) || "recover".equals(action)
+                || "rush_jabs".equals(action) || "rush_kick".equals(action) || KiBarrier.ACTION.equals(action);
+    }
+
     private void tickFlight(EntityLivingBase target) {
         if (!hasFlightAbility()) {
             airHoverTicks = spiritRecovery = 0;
@@ -1821,6 +1839,13 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
             if (step > 0) moveInFlight(0, step, 0);
             if (!onGround) airHoverTicks = 2;
             motionY = fallDistance = 0;
+            return;
+        }
+        if (KiBarrier.remaining(this) > 0 && brain.state() == NpcBrain.State.FLY
+                && target != null && target == getAttackTarget()
+                && !reaction.occupied() && !reaction.holdingGround() && scriptedTicks == 0) {
+            airHoverTicks = 2;
+            barrier.advance(this, target);
             return;
         }
         if (spiritRecovery > 0) {
@@ -1842,6 +1867,10 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         if (air.active()) {
             airHoverTicks = 0;
             air.tick(target);
+            return;
+        }
+        if (holdingAirStance()) {
+            motionY = fallDistance = 0;
             return;
         }
         if (target == null && !onGround && scriptedTicks == 0 && !isCasting()
@@ -1991,6 +2020,7 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
     }
     public float flightSlope() { return clientMotion == null ? 0 : clientMotion.slope(); }
     public float flightSlope(float partial) { return clientMotion == null ? 0 : clientMotion.slope(partial); }
+    public float barrierLean(float partial) { return clientMotion == null ? 0 : clientMotion.guardLean(partial); }
     public boolean steadyGlide() { return flightPoseAllowed() && (stateBit(EntitySync.CHASE_FLIGHT) || clientMotion != null && clientMotion.grace() > 0) && hasFlightAbility(); }
     public boolean steeringFlight() { return clientMotion != null && clientMotion.steering() && flyingPose() && flightPoseAllowed(); }
     public float flightYaw(float partial) { return clientMotion == null ? 0 : clientMotion.yaw(partial); }
@@ -2148,6 +2178,10 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         // select a cross or finisher here even after the opponent moved away.
         if (approach && (!"lead_jab".equals(clip) || !home || !pursuit.canApproachJab(victim))) return false;
         if (!startAction(clip, duration, linkedBeat)) return false;
+        // Horizontal dash travel can leave onGround false on a solid floor.
+        // Drop stale hover before the controller selects a clip for the whole strike.
+        if (airHoverTicks > 0 && ("rush_jabs".equals(clip) || "rush_kick".equals(clip))
+                && plantedForPunch()) airHoverTicks = 0;
         runnerStrike = intercept;
         punchTarget = victim;
         punchOriginX = posX;
@@ -2712,6 +2746,13 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
                 // Ignore vanilla knockback on a trade. HitResponse chooses whether
                 // to stop a movement, preserve a committed attack or start a launch.
                 motionY = beforeMotionY;
+                if (!blocked && shot instanceof DbeKiBlast && ((DbeKiBlast)shot).isRain()
+                        && reaction.rideThroughRain(before - getHealth())) {
+                    motionX = beforeMotionX;
+                    motionZ = beforeMotionZ;
+                    ((DbeKiBlast)shot).suppressRainImpulse();
+                    return hurt;
+                }
                 if (attacker instanceof EntityPlayer) {
                     motionX = beforeMotionX;
                     motionZ = beforeMotionZ;
