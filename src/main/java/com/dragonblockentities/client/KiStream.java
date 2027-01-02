@@ -143,81 +143,41 @@ final class KiStream {
         material.absorb(rows,last,palette,width,age,eyeX,eyeY,eyeZ);
     }
 
-    // Hermite interpolation by travel distance. The tip and every recorded
-    // world position stay fixed. This only smooths the rendered tail.
-    private void arcSample(Point p, int segment) {
-        if (count < 3) return;
-        Point a = path[segment - 1], b = path[segment];
-        Point prev = path[Math.max(0, segment - 2)], next = path[Math.min(count - 1, segment + 1)];
-        double span = b.distance - a.distance, u = (p.distance - a.distance) / span;
-        double start = u*(1-u)*(1-u), end = u*u*(u-1);
-        double va = start * span / (b.distance - prev.distance);
-        double vb = end * span / (next.distance - a.distance);
-        p.x += va*(b.x-prev.x) + vb*(next.x-a.x) - (start+end)*(b.x-a.x);
-        p.y += va*(b.y-prev.y) + vb*(next.y-a.y) - (start+end)*(b.y-a.y);
-        p.z += va*(b.z-prev.z) + vb*(next.z-a.z) - (start+end)*(b.z-a.z);
-    }
-
-    /** The recorded path owns the white core. Two shorter, finer threads flare
-     * out in world space then taper back toward it without adding hitboxes. */
-    void drawRain(KiRain.Trace trace, double hx, double hy, double hz, float radius, int seed, float partial) {
+    /** One straight streak per real projectile. The white tip and its tail
+     * both lie on the flight line, with no extra curved filaments. */
+    void drawRain(KiRain.Trace trace, double hx, double hy, double hz, float radius, int seed) {
         if (trace == null || trace.size() == 0) return;
         int n = trace.size();
         double dx = hx-trace.x(n-1), dy = hy-trace.y(n-1), dz = hz-trace.z(n-1);
         if (dx*dx+dy*dy+dz*dz > 64) return;
-        for (int i=0; i<n; i++) add(trace.x(i)-hx,trace.y(i)-hy,trace.z(i)-hz,1);
+        add(trace.x(0)-hx,trace.y(0)-hy,trace.z(0)-hz,1);
         add(0,0,0,1);
         double total = length();
-        if (total < .56) return;
-        // The core collapses after the throw. Let the tail travel down the
-        // recorded curve rather than leaving a fixed point behind the caster.
-        double age = n - 1 + partial;
-        double start = total*.71*smooth(2.8F,10.6F,(float)age);
-        float gain = smooth(.56F,1.63F,(float)total);
-
-        Point base = path[0];
-        double flat = Math.hypot(base.x,base.z);
-        double sideX = flat > 1e-6 ? -base.z/flat : 1;
-        double sideZ = flat > 1e-6 ? base.x/flat : 0;
-        float flow = (seed & 255) * 2.399963F;
-        // Keep even nearly head-on paths visible. The two glints stop short of
-        // the actual target, so the white tip remains the only point of contact.
-        for (int ray=-1; ray<=1; ray++) {
-            boolean main = ray==0;
-            double a = flow + (ray > 0 ? 2.72 : 0);
-            double wave = Math.sin(a);
-            double end = main ? total : total-(total-start)*(.16-.118*wave);
-            double length = end-start;
-            double side = main ? 0 : Math.cos(a)*.82;
-            double lift = main ? 0 : wave*.85;
-            float width = radius*(main ? .44F : .174F) * (1+.12F*(float)wave);
-            int steps = Math.max(6, Math.min(main ? 44 : 30, (int)Math.ceil(length*2.2)));
-            int segment = 1;
-            double cap = Math.min(length*.26, main ? 1.04 : .58);
-            int last = steps + 4;
-            for (int i=0; i<=last; i++) {
-                double s = i<=steps ? start+(length-cap)*i/steps : end - (last-i)*cap*.25;
-                segment = sample(i,segment,s,width,1);
-                Point p = rows[i];
-                arcSample(p, segment);
-                float u = (float)((s-start)/length);
-                double offset = Math.min(1,s*.16)*(.36 + .64*Math.sin(2.95*s/total));
-                p.x += sideX*side*offset;
-                p.y += lift*offset;
-                p.z += sideZ*side*offset;
-                float tail = smooth(0,.41F,u);
-                float tip = (float)Math.min(1,(end-s)/cap);
-                float front = 1 - smooth(.5F,3.5F,(float)(end-s));
-                p.radius *= (.08F+.92F*tail) * (.48F+.52F*u+.47F*front) * tip;
-                p.fade = gain*tail*(main ? 1 : .82F) * (.88F+.12F*front);
-            }
-            for (int i=0; i<=last; i++) {
-                Point p=rows[i];
-                orient(p, rows[Math.max(0,i-1)], rows[Math.min(last,i+1)], i);
-                p.fade *= .23F+.77F*smooth(.03F,.36F,p.side);
-            }
-            KiRainFx.ray(rows,last,main);
+        if (total < .14) return;
+        float variation = (seed*73 & 255)/255F;
+        double length = Math.min(total, 4.1 + 3.5*variation);
+        double start = total-length;
+        float gain = smooth(.14F,1.13F,(float)total);
+        float width = radius*(.238F + .086F*variation);
+        double cap = Math.min(length*.26, .79);
+        int last = 16;
+        for (int i=0; i<=last; i++) {
+            double s = i<=last-4 ? start+(length-cap)*i/(last-4) : total-(last-i)*cap*.25;
+            sample(i,1,s,width,1);
+            Point p = rows[i];
+            float u = (float)((s-start)/length);
+            float tail = smooth(0,.36F,u);
+            float tip = (float)Math.min(1,(total-s)/cap);
+            float front = 1 - smooth(.35F,1.7F,(float)(total-s));
+            p.radius *= (.06F+.94F*tail) * (.36F+.64F*u+.39F*front) * tip;
+            p.fade = gain*tail*(.68F+.32F*front);
         }
+        for (int i=0; i<=last; i++) {
+            Point p=rows[i];
+            orient(p, rows[Math.max(0,i-1)], rows[Math.min(last,i+1)], i);
+            p.fade *= .38F+.62F*smooth(.02F,.29F,p.side);
+        }
+        KiRainFx.ray(rows,last);
     }
 
     void draw(Kind kind, KiPalette palette, float width, float headRadius, float age,

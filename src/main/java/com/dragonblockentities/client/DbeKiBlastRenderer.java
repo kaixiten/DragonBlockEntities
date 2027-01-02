@@ -20,6 +20,12 @@ public final class DbeKiBlastRenderer extends Render {
             x += push.xCoord - (blast.lastTickPosX + (blast.posX - blast.lastTickPosX) * partial);
             y += push.yCoord - (blast.lastTickPosY + (blast.posY - blast.lastTickPosY) * partial);
             z += push.zCoord - (blast.lastTickPosZ + (blast.posZ - blast.lastTickPosZ) * partial);
+        } else if (blast.isRain()) {
+            float clipped = blast.rainPartial(partial);
+            x += (blast.posX - blast.lastTickPosX) * (clipped - partial);
+            y += (blast.posY - blast.lastTickPosY) * (clipped - partial);
+            z += (blast.posZ - blast.lastTickPosZ) * (clipped - partial);
+            partial = clipped;
         }
         float age = entity.ticksExisted + partial;
         float radius = blast.shellRadius(partial);
@@ -35,7 +41,7 @@ public final class DbeKiBlastRenderer extends Render {
                 stream.drawRain(blast.rainTrace(),
                         blast.lastTickPosX + (blast.posX - blast.lastTickPosX) * partial,
                         blast.lastTickPosY + (blast.posY - blast.lastTickPosY) * partial,
-                        blast.lastTickPosZ + (blast.posZ - blast.lastTickPosZ) * partial, radius, blast.getEntityId(), partial);
+                        blast.lastTickPosZ + (blast.posZ - blast.lastTickPosZ) * partial, radius, blast.getEntityId());
                 return;
             }
             KiPalette colors = new KiPalette(blast.innerRgb(), blast.outerRgb(), true, 1, 1);

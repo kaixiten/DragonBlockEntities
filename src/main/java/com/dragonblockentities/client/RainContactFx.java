@@ -1,5 +1,6 @@
 package com.dragonblockentities.client;
 
+import com.dragonblockentities.entity.DbeKiImpact;
 import org.lwjgl.opengl.GL11;
 
 import static com.dragonblockentities.client.KiOrbCard.smooth;
@@ -12,7 +13,14 @@ final class RainContactFx {
         if (t >= 1) return;
         float r=(color >> 16 & 255)/255F, g=(color >> 8 & 255)/255F, b=(color & 255)/255F;
         float fade=1-smooth(.12F,1,t);
-        float hot=1-smooth(0,.58F,t);
+        boolean guard = color == DbeKiImpact.RAIN_GUARD;
+        float hot=1-smooth(0,guard ? .76F : .58F,t);
+        if (guard) {
+            // A bright contact point and falling warm fragments distinguish
+            // a stopped ray from blue light passing in front of the shell.
+            KiLight.draw(0,0,0,radius*1.64F,.1F,.65F,1,.66F*hot);
+            KiLight.draw(0,0,0,radius*.84F,1,.95F,.63F,.96F*hot);
+        }
         KiLight.draw(0,0,0,radius*(.64F+.33F*hot),r,g,b,.72F*hot);
         KiLight.draw(0,0,0,radius*.42F*hot,.86F,1,1,hot);
         GL11.glPushMatrix();
@@ -45,7 +53,8 @@ final class RainContactFx {
             GL11.glColor4f(.86F,1,1,.94F*fade);
             GL11.glVertex3f(tail*x-w*y,tail*y+w*x,z*.3F);
             GL11.glVertex3f(tail*x+w*y,tail*y-w*x,z*.3F);
-            GL11.glColor4f(r,g,b,fade*.54F);
+            if (guard) GL11.glColor4f(1,.7F,.22F,fade*.9F);
+            else GL11.glColor4f(r,g,b,fade*.54F);
             GL11.glVertex3f(d*x,d*y,z);
         }
         GL11.glEnd();

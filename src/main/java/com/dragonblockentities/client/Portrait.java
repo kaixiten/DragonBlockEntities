@@ -65,8 +65,9 @@ final class Portrait {
         // same expression clock through release, then relax as the arms drop.
         if ((charging==SkillRegistry.KI_RAIN && m.castTimerTicks()<=5) || fired==SkillRegistry.KI_RAIN) {
             int age = fired==SkillRegistry.KI_RAIN ? 5+m.kiReleaseAge() : 5-m.castTimerTicks();
-            if (age<0 || age>=16) { motion.reset(); return true; }
-            step=motion.sample(KiMotion.SHOT,SkillRegistry.KI_RAIN.id,time,age,16,false,0);
+            int duration = SkillRegistry.RAIN_FIRE + 10;
+            if (age<0 || age>=duration) { motion.reset(); return true; }
+            step=motion.sample(KiMotion.SHOT,SkillRegistry.KI_RAIN.id,time,age,duration,false,0);
         } else if(charging!=null) {
             int left=m.castTimerTicks();
             step=motion.sample(KiMotion.CHARGE,charging.id,time,Math.max(0,charging.castTicks-left),charging.castTicks,false,0);

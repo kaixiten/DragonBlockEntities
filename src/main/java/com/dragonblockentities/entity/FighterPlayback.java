@@ -189,7 +189,8 @@ final class FighterPlayback {
         boolean press = action.startsWith("ki_press_");
         boolean held = DbeMobEntity.isPressHold(action);
         boolean linked = mob.linkedMeleeClip(action) != null;
-        boolean instant = exchange || intake || TimeSkip.ACTION.equals(action) || WolfFang.ACTION.equals(action);
+        boolean instant = exchange || intake || TimeSkip.ACTION.equals(action) || WolfFang.ACTION.equals(action)
+                || "ki_rain".equals(action);
 
         // A linked pose is authored at the contact boundary. Keep that pose between packets.
         if (linked) controller.transitionLengthTicks = .25;
@@ -233,7 +234,9 @@ final class FighterPlayback {
             // A dropped transition can leave the same action name and a lower
             // countdown even though a different link now owns the pose.
             int beat = mob.actionBeat(action);
-            if (!action.equals(lastActionAnimation) || beat != lastActionBeat || !intake && remaining > lastActionRemaining) {
+            boolean heldGuard = KiBarrier.ACTION.equals(action) && remaining <= KiBarrier.PRESSURE_HOLD;
+            if (!action.equals(lastActionAnimation) || beat != lastActionBeat
+                    || !intake && !heldGuard && remaining > lastActionRemaining) {
                 lastActionBeat = beat;
                 startClip(controller, action, remaining, thrust, intake);
             }
@@ -267,7 +270,21 @@ final class FighterPlayback {
         main.setAnimationSpeed(MAIN_SPEED);
         data.addAnimationController(main);
         AnimationController<DbeMobEntity> action = new AnimationController<DbeMobEntity>(
-            mob, "action", 2F, this::actionPredicate);
+            mob, "action", 2F, this::actionPredicate) {
+                @Override protected double adjustTick(double tick) {
+                    double local = super.adjustTick(tick);
+                    if (getAnimationState() != AnimationState.Running) return local;
+                    float partial = (float)(tick - Math.floor(tick));
+                    if (KiBarrier.ACTION.equals(lastActionAnimation)) {
+                        int left = KiBarrier.remaining(mob);
+                        if (left > 0) return KiBarrier.poseTick(left, partial);
+                    }
+                    if (!"ki_rain".equals(lastActionAnimation) || !"ki_rain".equals(mob.getCurrentAction())) return local;
+                    // Use the same replicated clock as the palm light. Starting
+                    // to track a caster mid-volley must not replay the windup.
+                    return KiRain.poseTick(mob, partial);
+                }
+            };
         action.setAnimationSpeed(1.0D);
         // Blockbench 的 sound keyframe：直接播放动画里写的 DBC 音效 id。
         action.registerSoundListener(event -> {

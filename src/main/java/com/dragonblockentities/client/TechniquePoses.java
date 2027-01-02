@@ -1,6 +1,7 @@
 package com.dragonblockentities.client;
 
 import com.dragonblockentities.entity.KiBarrier;
+import com.dragonblockentities.skill.SkillRegistry;
 import com.dragonblockentities.internal.gecko.core.builder.Animation;
 import com.dragonblockentities.internal.gecko.core.builder.ILoopType.EDefaultLoopTypes;
 import com.dragonblockentities.internal.gecko.core.keyframe.BoneAnimation;
@@ -48,26 +49,29 @@ final class TechniquePoses {
     // The hands swing out behind the hips, meet above the brow and press once.
     // The rear leg trails in the air. On the ground it braces against the throw.
     private static Animation rain(boolean air) {
-        TechniquePoses p = new TechniquePoses("ki_rain", 0, 3, 6, 9, 11, 14, 18, 23, 25, 28, 30, 33, 38, 44, 50);
+        int release = SkillRegistry.RAIN_WINDUP;
+        int end = release + SkillRegistry.RAIN_FIRE;
+        TechniquePoses p = new TechniquePoses("ki_rain", 0, 4, 8, 11, 14, 18, 24, 30,
+                release-6, release-1, release+2, end, end+5, end+10, end+SkillRegistry.RAIN_RECOVER);
         p.joint("root", 0,-.4,0, .35,-1.1,-.45, .45,-1.6,-.9, .14,-.6,-.3, 0,-.15,.22,
                 0,-.1,.45, 0,-.36,.36, -.12,-.64,.31, 0,-.92,.42, 0,-.25,-.57, 0,-.34,-.70,
                 0,-.85,-.38, -.27,-1,.3, .17,-.64,.21, 0,-.4,0);
         p.joint("waist", 6,5,0, 19,10,-4, 32,12,-5, 12,6,-3, -3,1,0, -8,0,1, -5,1,0, -9,-1,-1,
-                -12,0,0, 11,0,0, 15,0,0, 19,0,1, 13,-9,4, 2,4,-2, 6,5,0);
+                -12,0,0, 17,0,0, 12,0,0, 18,0,1, 13,-9,4, 2,4,-2, 6,5,0);
         p.joint("head", -4,-5,0, -18,-8,3, -26,-11,4, -14,-7,2, -4,-1,0, 0,0,-1, 4,-1,0, 3,1,1,
                 9,0,0, -16,0,0, -17,0,0, -17,0,0, -10,8,-3, -2,-3,1, -4,-5,0);
         for (int d : new int[]{1,-1}) {
             String side = d == 1 ? "right_" : "left_";
             BoneAnimation arm = p.joint(side + "arm",
                     -36,0,16*d, -7+5*d,-10*d,23*d, 45+7*d,-12*d,42*d, -74+6*d,72*d,22*d,
-                    -116+3*d,47*d,6*d, -143,14*d,-13*d, -150,13*d,-12*d, -145,12*d,-13*d,
-                    -136,22*d,-8*d, -144,8*d,-6*d, -152,7*d,-5*d, -142,14*d,-10*d, -68-6*d,27*d,17*d,
+                    -122+3*d,41*d,6*d, -159,13*d,-10*d, -163,12*d,-10*d, -161,12*d,-10*d,
+                    -160,14*d,-9*d, -98,15*d,-12*d, -96,13*d,-11*d, -103,14*d,-12*d, -68-6*d,27*d,17*d,
                     -21+4*d,4*d,29*d, -36,0,16*d);
             p.shoulder(arm);
             p.joint(side + "forearm",
                     -68,0,0, -62,0,-6*d, -19,4*d,0, -9,0,0, -17,-17*d,-11*d,
-                    -20,-24*d,-24*d, -15,-26*d,-23*d, -16,-22*d,-25*d, -24,-22*d,-32*d,
-                    -9,-8*d,-23*d, -8,-7*d,-21*d, -11,-7*d,-16*d, -29,0,-9*d, -55,0,-6*d, -68,0,0);
+                    -10,-19*d,-22*d, -9,-19*d,-21*d, -10,-19*d,-23*d, -13,-18*d,-24*d,
+                    -7,-3*d,-14*d, -14,-5*d,-16*d, -6,-3*d,-14*d, -29,0,-9*d, -55,0,-6*d, -68,0,0);
         }
         if (air) {
             p.joint("right_leg", -12,1,10, -8,6,14, 15,8,17, 22,6,13, 16,6,13, 1,4,12, -1,4,12,
@@ -92,10 +96,9 @@ final class TechniquePoses {
     // Translate the shoulder girdle as the upper arms rise. This lets the
     // elbows clear a square head without stretching either arm segment.
     private void shoulder(BoneAnimation arm) {
-        double[] up = {0,0,-.3,.42,1.84,3,3,2.95,2.7,3.1,3,2.9,1,.2,0};
-        double[] z = {0,.6,1.1,0,-1,-1.9,-1.8,-1.9,-2.05,-2.2,-2.15,-2.2,-1,.3,0};
-        arm.positionKeyFrames = new VectorKeyFrameList<>(FinishingMotion.samples(ticks, new double[ticks.length]),
-                FinishingMotion.samples(ticks, up), FinishingMotion.samples(ticks, z));
+        double[] up = {0,0,-.3,.42,1.84,4,4.2,4.12,4,.15,.5,.1,1,.2,0};
+        double[] z = {0,.6,1.1,0,-1,-1.3,-1.3,-1.3,-1.54,-2.3,-1.6,-2.1,-1,.3,0};
+        arm.positionKeyFrames = new VectorKeyFrameList<>(samples(new double[ticks.length]), samples(up), samples(z));
     }
 
     private void hinge(String name, double... pitch) {
@@ -124,6 +127,27 @@ final class TechniquePoses {
             double v = xyz[3*i + axis];
             values[i] = root ? v : Math.toRadians(axis == 2 ? v : -v);
         }
-        return FinishingMotion.samples(ticks, values);
+        return samples(values);
+    }
+
+    // Bake small changes in the load on the shoulders, waist and stance
+    // between recoil and the final push. No playback resets mid-channel.
+    private List<KeyFrame<IValue>> samples(double[] values) {
+        if (!"ki_rain".equals(clip.animationName)) return FinishingMotion.samples(ticks, values);
+        final int hold = 10, settle = hold + 1, stride = 5;
+        int extra = (int)(ticks[settle] - ticks[hold] - 1) / stride;
+        double[] time = new double[ticks.length + extra];
+        double[] samples = new double[time.length];
+        for (int i = 0; i < ticks.length; i++) {
+            int k = i <= hold ? i : i + extra;
+            time[k] = ticks[i];
+            samples[k] = values[i];
+        }
+        for (int i = 1; i <= extra; i++) {
+            time[hold+i] = ticks[hold] + i*stride;
+            double pressure = .63 - .19*Math.cos(i*Math.PI) + .13*Math.sin(.71*i);
+            samples[hold+i] = values[hold] + pressure*(values[settle] - values[hold]);
+        }
+        return FinishingMotion.samples(time, samples);
     }
 }

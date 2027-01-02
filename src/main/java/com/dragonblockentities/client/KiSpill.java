@@ -17,7 +17,8 @@ final class KiSpill {
 
     static void draw(int skill, KiPalette palette, float radius, float power, float time, boolean charging) {
         boolean flash = skill == SkillRegistry.FINAL_FLASH.id;
-        if ((!flash && skill != SkillRegistry.KI_WAVE.id) || radius < .025F || power < .01F) return;
+        boolean blue = skill == SkillRegistry.KI_WAVE.id || skill == SkillRegistry.KI_RAIN.id;
+        if ((!flash && !blue) || radius < .025F || power < .01F) return;
         float strength = power * palette.glowAlpha;
         float[] c = palette.glow;
         float r = c[0], g = Math.min(1, c[1] * 1.13F), b = c[2];

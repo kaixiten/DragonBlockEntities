@@ -171,8 +171,7 @@ public final class DbeChargeRenderer {
             float reach = mob.height * KiRain.REACH / Math.max(.001F, sz);
             if (right == null) right = new Vector4f(.22F, height-.37F, .125F-reach, 1);
             if (left == null) left = new Vector4f(-.22F, height-.37F, .125F-reach, 1);
-            int windup = SkillRegistry.KI_RAIN.castTicks;
-            float at = rain ? windup + mob.kiReleaseAge() + partial : windup * mob.castProgress(partial);
+            float at = KiRain.poseTick(mob, partial);
             try (KiRenderState ignored = new KiRenderState()) {
                 KiRainFx.draw(right, left, height, reach, bodyYaw, at);
             }
