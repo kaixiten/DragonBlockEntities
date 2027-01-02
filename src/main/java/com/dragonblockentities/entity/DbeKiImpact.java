@@ -14,6 +14,7 @@ public final class DbeKiImpact extends Entity {
     public static final byte SKIP_TELL = 11, SKIP_FIELD = 12, BARRIER_BREAK = 13;
     public static final byte RAIN_CONTACT = 14;
     public static final int RAIN_GUARD = 0x91FFA4, RAIN_GLINT = 0x81EAFF, RAIN_BODY = 0xFFAD24;
+    static final int RAIN_INTERCEPT = 0x63DDFF;
 
     public DbeKiImpact(World world) {
         super(world);
@@ -33,7 +34,7 @@ public final class DbeKiImpact extends Entity {
     static void rain(World world, Vec3 point, Vec3 normal, int color) {
         float yaw = (float)Math.toDegrees(Math.atan2(normal.xCoord, normal.zCoord));
         float pitch = (float)-Math.toDegrees(Math.atan2(normal.yCoord, Math.hypot(normal.xCoord, normal.zCoord)));
-        float radius = color == RAIN_GLINT ? .41F : color == RAIN_BODY ? .59F : .54F;
+        float radius = color == RAIN_GLINT || color == RAIN_INTERCEPT ? .41F : color == RAIN_BODY ? .59F : .54F;
         spawn(world, point, radius, color, RAIN_CONTACT, yaw, pitch);
     }
 

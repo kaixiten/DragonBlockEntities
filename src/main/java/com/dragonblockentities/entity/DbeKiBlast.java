@@ -98,8 +98,34 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
         return dataWatcher.getWatchableObjectByte(DW_BEAM) == RAIN;
     }
     // Server-only. A full volley can have eight overlapping impact tails.
-    private boolean barrage;
+    private boolean barrage, quickShot;
     void markBarrage() { barrage = true; }
+    void markQuickShot() { quickShot = true; }
+    // A terminal ray normally applies its own impulse after attackEntityFrom.
+    // The defender already resolved this contact as a non-stopping hit.
+    void suppressRainImpulse() { if (isRain()) knockback = 0; }
+
+    private boolean harassment() {
+        return (barrage || quickShot) && !isRain() && !isDisc() && !isSpirit() && !heavy;
+    }
+
+    // The damage of one rain contact is spread across the channel. It is not
+    // the clash power of the technique. Only actual hostile intersections from
+    // KiRival qualify, independent of which entity the world ticks first.
+    private boolean interceptPellet(KiRival other, Vec3 from, Vec3 travel) {
+        if (!(other.shot instanceof DbeKiBlast)) return false;
+        DbeKiBlast shot = (DbeKiBlast)other.shot;
+        DbeKiBlast pellet;
+        if (isRain() && shot.harassment()) pellet = shot;
+        else if (shot.isRain() && harassment()) pellet = this;
+        else return false;
+        double length = travel.lengthVector();
+        double t = length > 0 ? Math.max(0, Math.min(1, other.along/length)) : 0;
+        Vec3 point = from.addVector(travel.xCoord*t, travel.yCoord*t, travel.zCoord*t);
+        pellet.setDead();
+        DbeKiImpact.rain(worldObj, point, travel, DbeKiImpact.RAIN_INTERCEPT);
+        return true;
+    }
     // Server only. A converted DBC player projectile can share the visual
     // spirit flag without inheriting Goku's targeting or transformation rules.
     private boolean gatheredSpirit;
@@ -421,8 +447,13 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
         if (!released) {
             Vec3 travel = Vec3.createVectorHelper(motionX, motionY, motionZ);
             KiRival other = KiRival.first(this, owner, from, travel.normalize(), travel.lengthVector(), radius, hit);
-            if (other != null && Clash.tryBall(this, owner, damage, other)) return;
-            if (other != null && other.collide(this, damage, visualSize())) return;
+            if (other != null) {
+                if (interceptPellet(other, from, travel)) {
+                    if (isDead) return;
+                } else if (Clash.tryBall(this, owner, damage, other) || other.collide(this, damage, visualSize())) {
+                    return;
+                }
+            }
         }
         if (hit == null) {
             KiAbsorption.warn(this,owner,to,Vec3.createVectorHelper(motionX,motionY,motionZ),radius);
@@ -537,6 +568,7 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
         tag.setInteger("Inner", innerRgb());
         tag.setBoolean("Beam", isBeam());
         tag.setBoolean("Barrage", barrage);
+        if (quickShot) tag.setBoolean("QuickShot", true);
         if (isRain()) tag.setBoolean("Rain", true);
     }
 
@@ -551,6 +583,7 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
         setInnerRgb(tag.getInteger("Inner"));
         setBeam(tag.getBoolean("Beam"));
         barrage = tag.getBoolean("Barrage");
+        quickShot = tag.getBoolean("QuickShot");
         if (tag.getBoolean("Rain")) dataWatcher.updateObject(DW_BEAM, RAIN);
     }
 

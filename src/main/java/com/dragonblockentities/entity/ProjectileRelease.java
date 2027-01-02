@@ -61,6 +61,7 @@ final class ProjectileRelease {
         }
         DbeKiBlast blast = new DbeKiBlast(mob.worldObj);
         if (barrage) blast.markBarrage();
+        if (skill == SkillRegistry.QUICK_SHOT) blast.markQuickShot();
         if (skill == SkillRegistry.KI_BIG || destruction) blast.markHeavy();
         if (target != null && DbeLog.isDebug())
             DbeLog.debug("aim {} targetEye={} mobEye={} dist={}", skill.name,
