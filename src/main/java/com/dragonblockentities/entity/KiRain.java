@@ -2,21 +2,28 @@ package com.dragonblockentities.entity;
 
 import com.dragonblockentities.skill.Skill;
 import com.dragonblockentities.skill.SkillRegistry;
+import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.util.Vec3;
 
-/** One overhead release with three layers. Each layer can hit several distinct
- * opponents, but a large body or barrier never pays for overlapping lanes. */
+/** One contact ledger for seven consecutive rays. Multiple opponents may
+ * be hit, but a large body or barrier never pays for overlapping lanes. */
 public final class KiRain {
-    // Relative to the standing height. The charge renderer meets this point at release.
-    public static final float HEIGHT = 1.205F;
-    public static final float REACH = .433F;
+    // Palm convergence in the two-handed forward press, in body heights.
+    public static final float HEIGHT = .665F;
+    public static final float REACH = .552F;
     static final int BLUE = 0x199BFF;
     static final int LANES = 7;
     private final int[] contacts = new int[LANES];
     private int hits;
 
     private KiRain() {}
+
+    public static float poseTick(DbeMobEntity mob, float partial) {
+        int age = mob.kiReleaseAge();
+        if (age >= 0) return SkillRegistry.RAIN_WINDUP + age + partial;
+        return SkillRegistry.RAIN_WINDUP * mob.castProgress(partial);
+    }
 
     /** Client tick history, independent of frame rate and camera culling.
      * A discontinuity such as a teleport must never draw a beam across the map. */
@@ -54,75 +61,145 @@ public final class KiRain {
         return true;
     }
 
-    static boolean release(DbeMobEntity mob, EntityLivingBase target, Vec3 aim, float damage, int pulse) {
-        if (aim == null || !CombatRules.canHit(mob, target)) return false;
-        Skill skill = SkillRegistry.KI_RAIN;
-        EntityLivingBase owner = mob.combatHost == null ? mob : mob.combatHost;
-        double angle = Math.toRadians(mob.renderYawOffset);
-        // The existing chest-to-origin sweep also checks the ceiling above the hands.
-        double x = mob.posX - mob.height * REACH * Math.sin(angle);
-        double y = mob.posY + mob.height * HEIGHT;
-        double z = mob.posZ + mob.height * REACH * Math.cos(angle);
-        Vec3 origin = Vec3.createVectorHelper(x, y, z);
-        double distance = aim.distanceTo(origin);
-        if (!(distance > .1) || !Double.isFinite(distance)) return false;
-        KiRain fan = new KiRain();
-        boolean fired = false;
-        for (int i = 0; i < LANES; i++) {
-            DbeKiBlast bolt = new DbeKiBlast(mob.worldObj);
-            bolt.setup(owner, target, x, y, z, skill.orbSize, BLUE, 0xFFFFFF, damage, skill.orbSpeed,
-                    .14F, false, 0, 0, aim);
-            bolt.scatter(new Lane(fan, origin, aim, skill.orbSpeed, i, pulse));
-            if (mob.worldObj.spawnEntityInWorld(bolt)) fired = true;
+    /** Keep the palm source lit for the whole cast. Seven lanes arrive
+     * over four consecutive ticks instead of all appearing on one frame. */
+    static final class Channel {
+        private static final int GROUP_TICKS = 4;
+        private static final int[] ORDER = {3, 0, 6, 2, 1, 5, 4};
+        private final Vec3 aim;
+        private KiRain group;
+        private int age;
+        private boolean sounded;
+
+        Channel(Vec3 start) {
+            aim = Vec3.createVectorHelper(start.xCoord, start.yCoord, start.zCoord);
         }
-        if (fired && pulse == 1) CombatSounds.fire(mob, skill);
-        return fired;
+
+        // A sidestep beats the opening. Later rays can sweep toward the same
+        // opponent, but already airborne rays always keep their original path.
+        private void track(EntityLivingBase target) {
+            if (age < 12) return;
+            double dx = target.posX - aim.xCoord;
+            double dy = target.posY + target.height * .6 - aim.yCoord;
+            double dz = target.posZ - aim.zCoord;
+            double distance = Math.sqrt(dx*dx + dy*dy + dz*dz);
+            double step = Math.min(1, .30 / Math.max(.001, distance));
+            aim.xCoord += step*dx;
+            aim.yCoord += step*dy;
+            aim.zCoord += step*dz;
+        }
+
+        private void turn(DbeMobEntity mob) {
+            double x = aim.xCoord - mob.posX, z = aim.zCoord - mob.posZ;
+            if (x*x + z*z < .01) return;
+            float yaw = (float)Math.toDegrees(Math.atan2(-x, z));
+            float diff = net.minecraft.util.MathHelper.wrapAngleTo180_float(yaw - mob.renderYawOffset);
+            mob.renderYawOffset += Math.max(-2, Math.min(2, diff));
+            mob.rotationYaw = mob.rotationYawHead = mob.renderYawOffset;
+        }
+
+        boolean emit(DbeMobEntity mob, EntityLivingBase target, float damage) {
+            if (!CombatRules.canHit(mob, target)) return false;
+            Skill skill = SkillRegistry.KI_RAIN;
+            track(target);
+            turn(mob);
+            EntityLivingBase owner = mob.combatHost == null ? mob : mob.combatHost;
+            double angle = Math.toRadians(mob.renderYawOffset);
+            double forwardX = -Math.sin(angle), forwardZ = Math.cos(angle);
+            double reach = mob.height * REACH;
+            double x = mob.posX + reach * forwardX;
+            double y = mob.posY + mob.height * HEIGHT;
+            double z = mob.posZ + reach * forwardZ;
+            Vec3 origin = Vec3.createVectorHelper(x, y, z);
+            // A dash behind the caster can move the aim point through his palms.
+            // Keep tracking it, but only fire down the direction he has turned to.
+            double range = Math.max(reach + 1, Math.hypot(aim.xCoord - mob.posX, aim.zCoord - mob.posZ));
+            Vec3 endpoint = Vec3.createVectorHelper(mob.posX + forwardX*range, aim.yCoord, mob.posZ + forwardZ*range);
+            if (!Double.isFinite(endpoint.distanceTo(origin))) return false;
+            int slot = age % GROUP_TICKS;
+            int pulse = age / GROUP_TICKS + 1;
+            if (slot == 0) group = new KiRain();
+            age++;
+            boolean fired = false;
+            // Preserve the old three volleys' total budget. A wide guard
+            // cannot spend it faster by intercepting every lane in a fan.
+            float perGroup = damage * (3F * GROUP_TICKS / SkillRegistry.RAIN_FIRE);
+            for (int i = 2*slot; i < Math.min(2*slot + 2, LANES); i++) {
+                DbeKiBlast bolt = new DbeKiBlast(mob.worldObj);
+                bolt.setup(owner, target, x, y, z, skill.orbSize, BLUE, 0xFFFFFF, perGroup, skill.orbSpeed,
+                        .14F, false, 0, 0, endpoint);
+                bolt.scatter(new Lane(group, origin, endpoint, skill.orbSpeed, ORDER[i], pulse, target.getEntityId()));
+                if (mob.worldObj.spawnEntityInWorld(bolt)) fired = true;
+            }
+            if (fired && !sounded) {
+                sounded = true;
+                CombatSounds.fire(mob, skill);
+            }
+            return fired;
+        }
     }
 
-    /** Constant acceleration in a plane normal to aim. Sample the actual arc
-     * by successive chords. The normal projectile sweep handles every chord. */
+    /** Seven independent straight shots. The center is aimed at the opponent.
+     * Six outer shots land around it in the plane perpendicular to the shot.
+     * Spread is fixed before launch. There is no lift or mid-flight steering. */
     static final class Lane {
         final KiRain fan;
-        final int ticks;
-        private final double vx, vy, vz, ax, ay, az;
+        final int ticks, target;
+        private final double vx, vy, vz;
 
-        Lane(KiRain fan, Vec3 origin, Vec3 aim, float speed, int index, int pulse) {
+        Lane(KiRain fan, Vec3 origin, Vec3 aim, float speed, int index, int pulse, int target) {
             this.fan = fan;
+            this.target = target;
             double dx = aim.xCoord-origin.xCoord, dy = aim.yCoord-origin.yCoord, dz = aim.zCoord-origin.zCoord;
-            double d = Math.sqrt(dx*dx + dy*dy + dz*dz);
-            double flat = Math.hypot(dx, dz);
-            double sx = flat > 1e-6 ? dz/flat : 1, sz = flat > 1e-6 ? -dx/flat : 0;
-            double ux = dy*sz/d, uy = (dz*sx-dx*sz)/d, uz = -dy*sx/d;
-            // The crown goes first, then the middle and the low, wide skirt.
-            // Only the locked plane is shared. No turn toward a moving target.
-            double lane = (index - 3) / 3.0;
-            double row = pulse - 2;
+            double distance = Math.sqrt(dx*dx + dy*dy + dz*dz);
             double phase = (pulse*LANES + index)*2.399963;
-            double width = Math.min(4.25, .22*d) * lane + row*.19;
-            double rise = Math.min(7.8, d*(.174 - .071*row))
-                    * (1 - .28*lane*lane + .071*lane*row + .126*Math.sin(phase));
-            double sweep = Math.min(6.25, d*(.206 + .035*row)) * (lane+.09*Math.cos(phase));
-            // Bound each flight chord by the vanilla velocity packet limit, even
-            // when aiming steeply up or down. Orthogonal basis: aim, side, up.
-            double lateral = Math.abs(width) + 4*Math.abs(sweep);
-            double peak = Math.sqrt(d*d + lateral*lateral + 16*rise*rise);
-            double flight = d / (speed * (1 + .146*Math.sin(phase+.72)));
-            ticks = Math.max(5, (int)Math.ceil(Math.max(flight, peak/3.85)));
-            double bend = 4.0 / (ticks*ticks);
-            ax = (sx*sweep + ux*rise)*bend;
-            ay = uy*rise*bend;
-            az = (sz*sweep + uz*rise)*bend;
-            vx = (dx + sx*width)/ticks;
-            vy = dy/ticks;
-            vz = (dz + sz*width)/ticks;
+            if (index != LANES/2) {
+                double flat = Math.hypot(dx, dz);
+                double sx = flat > 1.e-6 ? dz/flat : 1, sz = flat > 1.e-6 ? -dx/flat : 0;
+                double ux = dy*sz/distance, uy = flat/distance, uz = -dy*sx/distance;
+                int outer = index < LANES/2 ? index : index-1;
+                double angle = outer*(Math.PI/3) + pulse*2.399963;
+                double spread = Math.min(1.31, distance*.069)*(.855 + .145*Math.cos(phase));
+                double side = spread*Math.cos(angle), up = spread*.78*Math.sin(angle);
+                dx += sx*side + ux*up;
+                dy += uy*up;
+                dz += sz*side + uz*up;
+            }
+            double length = Math.sqrt(dx*dx + dy*dy + dz*dz);
+            double travel = Math.max(2, length / (speed*(1 + .117*Math.sin(phase))));
+            ticks = (int)Math.ceil(travel);
+            vx = dx/travel;
+            vy = dy/travel;
+            vz = dz/travel;
         }
 
-        void steer(DbeKiBlast bolt, int step) {
-            // p(t) = t*v + t*(n-t)*a. After the aim plane keep the last tangent.
-            double delta = ticks + 1 - 2*Math.min(ticks, step);
-            bolt.motionX = vx + delta*ax;
-            bolt.motionY = vy + delta*ay;
-            bolt.motionZ = vz + delta*az;
+        // A late tracker reconstructs the same line without accumulating
+        // the rounding of vanilla relative moves. Only the server deals damage.
+        static final int WIRE_BYTES = 4 + 3*4;
+
+        void write(ByteBuf out) {
+            out.writeInt(target);
+            out.writeFloat((float)vx).writeFloat((float)vy).writeFloat((float)vz);
+        }
+
+        Lane(ByteBuf in) {
+            fan = null;
+            ticks = 0; // Lifetime is server-only.
+            target = in.readInt();
+            vx = in.readFloat(); vy = in.readFloat(); vz = in.readFloat();
+        }
+
+        void sample(DbeKiBlast bolt, int age, double x, double y, double z) {
+            bolt.prevPosX = bolt.lastTickPosX = x + age*vx;
+            bolt.prevPosY = bolt.lastTickPosY = y + age*vy;
+            bolt.prevPosZ = bolt.lastTickPosZ = z + age*vz;
+            velocity(bolt);
+        }
+
+        void velocity(DbeKiBlast bolt) {
+            bolt.motionX = vx;
+            bolt.motionY = vy;
+            bolt.motionZ = vz;
         }
     }
 }

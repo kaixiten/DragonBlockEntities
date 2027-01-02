@@ -10,6 +10,7 @@ import net.minecraft.util.Vec3;
 public final class KiBarrier {
     public static final String ACTION = "ki_barrier";
     public static final int DURATION = 60;
+    static final int PRESSURE_HOLD = 12;
     private static final int COOLDOWN = 120;
     static final double MAX_RADIUS = 2.5;
 
@@ -31,6 +32,14 @@ public final class KiBarrier {
     public static int remaining(DbeMobEntity mob) {
         return mob.isActionLocked() && ACTION.equals(mob.getCurrentAction())
                 ? mob.getDataWatcher().getWatchableObjectInt(EntitySync.ACTION) : 0;
+    }
+
+    // The last few ticks can be extended by new contacts. Freeze the brace,
+    // then play its exit only after the uninterrupted pressure subsides.
+    static double poseTick(int remaining, float partial) {
+        double left = remaining - partial;
+        if (left >= PRESSURE_HOLD) return DURATION - left;
+        return DURATION - Math.min(PRESSURE_HOLD, left * 2);
     }
 
     public static double radius(float height) {
@@ -109,11 +118,16 @@ public final class KiBarrier {
         return true;
     }
 
-    private static void receive(EntityLivingBase body, EntityLivingBase caster, Vec3 point,
-                                Vec3 travel, double power, boolean beam, boolean rain) {
+    // The first ray spends durability. The rest still meet the same sphere
+    // without re-opening it, extending it or playing another hit sound.
+    static boolean glint(EntityLivingBase body, Vec3 point, Vec3 travel) {
         DbeMobEntity mob = PlayerMelee.driver(body);
-        KiBarrier shield = mob.barrier;
-        shield.left -= power;
+        if (mob == null || remaining(mob) == 0) return false;
+        contact(body, point, travel, false, DbeKiImpact.RAIN_GLINT);
+        return true;
+    }
+
+    private static void contact(EntityLivingBase body, Vec3 point, Vec3 travel, boolean beam, int color) {
         Vec3 center = center(body);
         Vec3 normal = Vec3.createVectorHelper(point.xCoord - center.xCoord, point.yCoord - center.yCoord,
                 point.zCoord - center.zCoord);
@@ -122,12 +136,29 @@ public final class KiBarrier {
         normal = normal.normalize();
         double r = radius(body.height);
         Vec3 rim = center.addVector(normal.xCoord*r, normal.yCoord*r, normal.zCoord*r);
-        if (rain) DbeKiImpact.rain(body.worldObj, rim, normal, true);
+        if (color != 0) DbeKiImpact.rain(body.worldObj, rim, normal, color);
         else DbeKiImpact.spawn(body.worldObj, rim, beam ? 1.1F : .68F, 0x91FFA4, DbeKiImpact.VOLLEY);
+    }
+
+    private static void receive(EntityLivingBase body, EntityLivingBase caster, Vec3 point,
+                                Vec3 travel, double power, boolean beam, boolean rain) {
+        DbeMobEntity mob = PlayerMelee.driver(body);
+        KiBarrier shield = mob.barrier;
+        shield.left -= power;
+        contact(body, point, travel, beam, rain ? DbeKiImpact.RAIN_GUARD : 0);
+        if (rain) body.playSound("jinryuudragonbc:DBC3.force", .34F, .84F);
         if (shield.left <= 0) {
             shield.shatter(body);
             mob.cancelAction();
-        } else shield.sync(mob);
+        } else {
+            // Hold an existing guard under sustained pressure. Only a real
+            // contact buys time. No refill, second opening or new cast.
+            if (rain && remaining(mob) < PRESSURE_HOLD) {
+                mob.sustainGuard(ACTION, PRESSURE_HOLD);
+                shield.readyAt = body.ticksExisted + PRESSURE_HOLD + COOLDOWN;
+            }
+            shield.sync(mob);
+        }
         if (body == mob) mob.brain().retaliate(caster);
     }
 

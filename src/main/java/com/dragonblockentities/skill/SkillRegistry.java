@@ -198,10 +198,13 @@ public final class SkillRegistry {
         39, "Wolf Fang Fist", SkillCategory.MELEE, "wolf_fang", 33, 33, 160,
         2.5D, 0, -1, 1, 0, .5F, 2.2F, 0F, 0F, false, false, ""));
 
-    /** A single paid cast. Damage and cooldown are per fan and per cast, respectively. */
+    // One uninterrupted cast. The 320 emission ticks share a single cost,
+    // release animation and sound. Keep the old numeric ID and action key.
+    public static final int RAIN_WINDUP = 40, RAIN_FIRE = 320, RAIN_RECOVER = 14;
     public static final Skill KI_RAIN = add(new Skill(
-        40, "Stardust Rain", SkillCategory.RANGED, "ki_rain", 28, 50, 200,
-        1.2D, 6, 2, 3, 1, 10F, 40F, .30F, 2.55F, true, false, "power"));
+        40, "Stardust Burst", SkillCategory.RANGED, "ki_rain",
+        RAIN_WINDUP, RAIN_WINDUP + RAIN_FIRE + RAIN_RECOVER, 200,
+        1.2D, 6, 2, RAIN_FIRE, 1, 10F, 40F, .30F, 2.55F, true, false, "power"));
 
     public static Skill byId(int id) {
         return id >= 0 && id < BY_ID.length ? BY_ID[id] : null;

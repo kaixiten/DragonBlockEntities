@@ -60,6 +60,7 @@ public final class SkillExecutor {
     /** Cancel a windup or burst when its original target becomes invalid. */
     private EntityLivingBase lockedTarget;
     private Vec3 aim;
+    private KiRain.Channel rain;
     private boolean playerMove, warningVolley, meleeStartup;
     private boolean knee, closingHook;
     private String ender;
@@ -108,7 +109,7 @@ public final class SkillExecutor {
     }
 
     boolean ready(Skill skill) {
-        if (skill == null || !cooldowns.ready(skill.id)) return false;
+        if (skill == null || !cooldowns.ready(skill.id) || skill == SkillRegistry.KI_RAIN && rain != null) return false;
         if (skill == SkillRegistry.SPIRIT_BOMB || skill == SkillRegistry.FULL_WAVE) {
             // Goku's two choices share a slot. Changing form or target cannot reset its cooldown.
             if (skill != ultimate() || !cooldowns.ready(SkillRegistry.SPIRIT_BOMB.id)
@@ -215,7 +216,7 @@ public final class SkillExecutor {
 
     /** True while a launched ki wave is still alive (or its post-fire lock). */
     public boolean isWaveActive() {
-        return waveCooldown > 0;
+        return waveCooldown > 0 || rain != null;
     }
 
     public double damageMultiplier() {
@@ -231,6 +232,10 @@ public final class SkillExecutor {
     }
 
     public void cancelCast() {
+        if (rain != null) cooldowns.set(SkillRegistry.KI_RAIN.id, SkillRegistry.KI_RAIN.cooldownTicks);
+        if (burstSkill == SkillRegistry.KI_RAIN && SkillRegistry.KI_RAIN.animation.equals(mob.getCurrentAction()))
+            mob.cancelAction();
+        rain = null;
         spirit = null;
         stomp = null;
         if (castSkill == SkillRegistry.GRAB && "grab".equals(mob.getCurrentAction())) mob.cancelAction();
@@ -335,6 +340,8 @@ public final class SkillExecutor {
         // Minimum range is a decision before committing. Closing the gap
         // during a cast must not act like a successful interrupt.
         return active == null || target != lockedTarget || target == null || !target.isEntityAlive()
+                || active == SkillRegistry.KI_RAIN && (!mob.isActionLocked()
+                    || !active.animation.equals(mob.getCurrentAction()))
                 || active == SkillRegistry.SPIRIT_BOMB && !SpiritBomb.canCast(mob, target)
                 || (!CombatRules.canHit(mob, target))
                 || mob.getDistanceToEntity(target) > active.maxRange + 8 || !mob.canEntityBeSeen(target);
@@ -440,6 +447,21 @@ public final class SkillExecutor {
     }
 
     private void tickBurst() {
+        if (rain != null) {
+            // Emitting is one action, not a succession of windups. In particular
+            // do not restart the pose, charge cue or release stamp every tick.
+            boolean fired = releaseShot(burstSkill);
+            if (rain == null) return; // a spawn hook interrupted the caster
+            if (fired) mob.markKiRelease(burstSkill);
+            if (--shotsLeft == 0) {
+                cooldowns.set(burstSkill.id, burstSkill.cooldownTicks);
+                rain = null;
+                lockedTarget = null;
+                burstSkill = null;
+                aim = null;
+            }
+            return;
+        }
         if (burstSkill == SkillRegistry.QUICK_SHOT) {
             snapSteps++;
             if (--shotTimer <= 0) {
@@ -765,6 +787,10 @@ public final class SkillExecutor {
             if (!meleeStrike(skill)) return;
         } else {
             fired = releaseShot(skill);
+            if (skill == SkillRegistry.KI_RAIN && rain == null) {
+                cancelCast();
+                return;
+            }
             spirit = null;
             kaioken = null;
         }
@@ -973,8 +999,11 @@ public final class SkillExecutor {
     private boolean releaseShot(Skill skill) {
         EntityLivingBase target = mob.getAttackTarget();
         float damage = shotDamage(skill);
-        if (skill == SkillRegistry.KI_RAIN)
-            return KiRain.release(mob, target, aim, damage, ++burstShotIndex);
+        if (skill == SkillRegistry.KI_RAIN) {
+            if (aim == null) return false;
+            if (rain == null) rain = new KiRain.Channel(aim);
+            return rain.emit(mob, target, damage);
+        }
         if (skill.beam) {
             int channel = Math.max(10, skill.animTicks - skill.castTicks);
             DbeKiWave wave = ProjectileRelease.beam(mob, target, skill, aim, damage, channel);

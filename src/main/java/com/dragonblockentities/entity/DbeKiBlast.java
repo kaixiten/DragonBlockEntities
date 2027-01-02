@@ -49,15 +49,43 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
     private static final byte RAIN = 2;
     private KiRain.Lane lane;
     private KiRain.Trace rainTrace;
+    private float rainLimit = 1;
 
     public KiRain.Trace rainTrace() { return rainTrace; }
+    public float rainPartial(float partial) { return Math.min(partial, rainLimit); }
+
+    void advanceRainVisual() {
+        rainLimit = 1;
+        if (rainTrace == null) rainTrace = new KiRain.Trace();
+        if (lane == null) {
+            // Older servers and rays released from a clash send ordinary motion.
+            rainTrace.observe(posX, posY, posZ);
+            setPosition(posX + motionX, posY + motionY, posZ + motionZ);
+            return;
+        }
+        lane.sample(this, ticksInAir++, startX, startY, startZ);
+        rainTrace.observe(lastTickPosX, lastTickPosY, lastTickPosZ);
+        setPosition(lastTickPosX + motionX, lastTickPosY + motionY, lastTickPosZ + motionZ);
+        Entity target = worldObj.getEntityByID(lane.target);
+        if (target instanceof DbeMobEntity && KiBarrier.remaining((DbeMobEntity)target) > 0) {
+            // Clip only the rendered tip on entry. A newly raised guard must
+            // not pull a passing shot back or modify its tick history.
+            Vec3 from = Vec3.createVectorHelper(lastTickPosX, lastTickPosY, lastTickPosZ);
+            Vec3 end = Vec3.createVectorHelper(posX, posY, posZ);
+            Vec3 rim = KiBarrier.intersection((DbeMobEntity)target, from, end, 0);
+            if (rim != null && rim != from) {
+                double step = from.squareDistanceTo(end);
+                if (step > 1.e-12) rainLimit = (float)Math.sqrt(from.squareDistanceTo(rim)/step);
+            }
+        }
+    }
 
     void scatter(KiRain.Lane path) {
         lane = path;
         barrage = true;
         maxLifetime = path.ticks + 4;
         dataWatcher.updateObject(DW_BEAM, RAIN);
-        path.steer(this, 1);
+        path.velocity(this);
     }
 
     public boolean isRain() {
@@ -310,6 +338,7 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
         if (worldObj.isRemote) {
             if (inClash()) {
                 rainTrace = null;
+                lane = null;
                 Vec3 next = readPush();
                 lastPush = currentPush == null ? next : currentPush;
                 previousShell = currentShell == 0 ? visualSize() : currentShell;
@@ -329,10 +358,10 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
             }
             lastPush = currentPush = null;
             if (isRain()) {
-                // A long curved trail can still be visible when the tip leaves the frame.
+                // A bright tail can still be visible when the tip leaves the frame.
                 ignoreFrustumCheck = true;
-                if (rainTrace == null) rainTrace = new KiRain.Trace();
-                rainTrace.observe(posX, posY, posZ);
+                advanceRainVisual();
+                return;
             }
             // 客户端：按同步来的速度外推（和原版箭一个套路），服务端的校正包会随时拉回来。
             // 只做位移，不做碰撞/伤害。
@@ -350,7 +379,6 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
         }
         if (held) return;
         ticksInAir++;
-        if (lane != null && !released) lane.steer(this, ticksInAir);
 
         EntityLivingBase owner = ownerLiving();
         if (owner == null || !owner.isEntityAlive()) { setDead(); return; }
@@ -396,7 +424,12 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
             return;
         }
         setPosition(hit.point.xCoord, hit.point.yCoord, hit.point.zCoord);
-        if (hit.victim != null && (lane == null || released || lane.fan.firstContact(hit.victim))) {
+        boolean repeated = hit.victim != null && lane != null && !released && !lane.fan.firstContact(hit.victim);
+        if (repeated && KiBarrier.glint(hit.victim, hit.point, Vec3.createVectorHelper(motionX, motionY, motionZ))) {
+            setDead();
+            return;
+        }
+        if (hit.victim != null && !repeated) {
             if (KiAbsorption.take(this,owner,hit.victim,Vec3.createVectorHelper(motionX,motionY,motionZ),
                     damage,outerRgb(),visualSize(),false,isDisc())) return;
             double before=KiImpulse.life(hit.victim);
@@ -522,6 +555,10 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
         buf.writeInt(innerRgb());
         // Keep the existing one-byte visual discriminator (0 orb, 1 beam, 2 rain).
         buf.writeByte(dataWatcher.getWatchableObjectByte(DW_BEAM));
+        if (lane != null && !released && !inClash()) {
+            buf.writeDouble(startX).writeDouble(startY).writeDouble(startZ).writeByte(ticksInAir);
+            lane.write(buf);
+        }
     }
 
     @Override
@@ -531,6 +568,11 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
         setOuterRgb(buf.readInt());
         setInnerRgb(buf.readInt());
         dataWatcher.updateObject(DW_BEAM, buf.readByte());
+        if (isRain() && buf.readableBytes() >= 3*8 + 1 + KiRain.Lane.WIRE_BYTES) {
+            startX = buf.readDouble(); startY = buf.readDouble(); startZ = buf.readDouble();
+            ticksInAir = buf.readUnsignedByte();
+            lane = new KiRain.Lane(buf);
+        }
     }
 
     @Override

@@ -1005,7 +1005,10 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         return true;
     }
     void sustainIntake(int remaining) {
-        if (remaining>actionTicks && isActionLocked() && KiAbsorption.ACTION.equals(getCurrentAction())) {
+        sustainGuard(KiAbsorption.ACTION, remaining);
+    }
+    void sustainGuard(String action, int remaining) {
+        if (remaining>actionTicks && isActionLocked() && action.equals(getCurrentAction())) {
             actionTicks=remaining;
             dataWatcher.updateObject(DW_ACTION, actionTicks);
         }
