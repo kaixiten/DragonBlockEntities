@@ -111,7 +111,13 @@ public class DbeGeoRenderer<T extends DbeMobEntity> extends GeoEntityRenderer<T>
         boolean previousIcon = drawingIcon;
         DbeMobEntity fighter = living instanceof DbeMobEntity ? (DbeMobEntity)living : null;
         boolean previousApproach = fighter != null && fighter.renderApproach(!icon && path != null && path.approaching);
+        // Forge can enter the translucent entity pass with depth writes off.
+        // The flames disable writes locally, but the fighter must still
+        // occlude its own geometry and any entities farther from the camera.
+        boolean late = !icon && net.minecraftforge.client.MinecraftForgeClient.getRenderPass() == 1;
+        if (late) GL11.glPushAttrib(GL11.GL_DEPTH_BUFFER_BIT);
         try {
+            if (late) GL11.glDepthMask(true);
             drawingIcon = icon;
             // Flat shading takes just the last vertex of each bend segment.
             // Interpolate light across the join. Ordinary cubes keep flat normals.
@@ -120,6 +126,7 @@ public class DbeGeoRenderer<T extends DbeMobEntity> extends GeoEntityRenderer<T>
             super.doRender((Entity)living, x, y, z, yaw, partialTicks);
             if (!icon && fighter != null) BarrierFx.draw(fighter, x, y, z, partialTicks);
         } finally {
+            if (late) GL11.glPopAttrib();
             if (fighter != null) fighter.renderApproach(previousApproach);
             drawingIcon = previousIcon;
             if (shade != GL11.GL_SMOOTH) GL11.glShadeModel(shade);

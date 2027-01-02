@@ -382,6 +382,15 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         return burstTicks() > 0 ? 1 : 0;
     }
 
+    // Translucent water is drawn after pass 0, even when the water is far
+    // behind the fighter. Its fog overwrites any flame that did not write
+    // depth. Keep the aura and the opaque body together, in one Forge pass.
+    @Override
+    @cpw.mods.fml.relauncher.SideOnly(cpw.mods.fml.relauncher.Side.CLIENT)
+    public boolean shouldRenderInPass(int pass) {
+        return pass == (!isInWater() && auraScale() > 0 ? 1 : 0);
+    }
+
     public void auraBurst(int ticks) {
         burstTicks = ticks;
         EntitySync.writeBurst(dataWatcher, ticks);
