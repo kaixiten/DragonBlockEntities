@@ -172,6 +172,6 @@ public final class KiBarrier {
         readyAt = body.ticksExisted + COOLDOWN;
         DbeKiImpact.spawn(body.worldObj, center(body), (float)radius(body.height),
                 0xA8FF66, DbeKiImpact.BARRIER_BREAK);
-        body.worldObj.playSoundAtEntity(body, "random.glass", .55F, .75F);
+        body.worldObj.playSoundAtEntity(body, "dig.glass", .55F, .75F);
     }
 }
