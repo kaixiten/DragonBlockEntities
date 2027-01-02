@@ -50,8 +50,9 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
     private KiRain.Lane lane;
     private KiRain.Trace rainTrace;
     private float rainLimit = 1;
+    private int rainContactTick = Integer.MAX_VALUE;
 
-    public KiRain.Trace rainTrace() { return rainTrace; }
+    public KiRain.Trace rainTrace() { return ticksInAir > rainContactTick ? null : rainTrace; }
     public float rainPartial(float partial) { return Math.min(partial, rainLimit); }
 
     void advanceRainVisual() {
@@ -59,6 +60,7 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
         if (rainTrace == null) rainTrace = new KiRain.Trace();
         if (lane == null) {
             // Older servers and rays released from a clash send ordinary motion.
+            rainContactTick = Integer.MAX_VALUE;
             rainTrace.observe(posX, posY, posZ);
             setPosition(posX + motionX, posY + motionY, posZ + motionZ);
             return;
@@ -68,16 +70,20 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
         setPosition(lastTickPosX + motionX, lastTickPosY + motionY, lastTickPosZ + motionZ);
         Entity target = worldObj.getEntityByID(lane.target);
         if (target instanceof DbeMobEntity && KiBarrier.remaining((DbeMobEntity)target) > 0) {
+            // The server's removal can arrive later than this contact. Once
+            // the tip has hit the shell, do not draw its next predicted step.
+            if (ticksInAir > rainContactTick) return;
             // Clip only the rendered tip on entry. A newly raised guard must
             // not pull a passing shot back or modify its tick history.
             Vec3 from = Vec3.createVectorHelper(lastTickPosX, lastTickPosY, lastTickPosZ);
             Vec3 end = Vec3.createVectorHelper(posX, posY, posZ);
             Vec3 rim = KiBarrier.intersection((DbeMobEntity)target, from, end, 0);
             if (rim != null && rim != from) {
+                rainContactTick = ticksInAir;
                 double step = from.squareDistanceTo(end);
                 if (step > 1.e-12) rainLimit = (float)Math.sqrt(from.squareDistanceTo(rim)/step);
             }
-        }
+        } else rainContactTick = Integer.MAX_VALUE;
     }
 
     void scatter(KiRain.Lane path) {
