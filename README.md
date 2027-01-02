@@ -1,4 +1,4 @@
-# Dragon Block Entities 0.1
+# Dragon Block Entities 0.1.1
 
 [简体中文](README.zh-CN.md) · [Fighter roster](models/resources/assets/dragonblockentities/selected.tsv) · [Ki rendering](docs/KI-RENDERING.md)
 
@@ -16,7 +16,7 @@ With command permission, use `/dbesummon broly` for a single opponent or `/dbesq
 
 | Mod | Client | Dedicated server |
 | --- | --- | --- |
-| Dragon Block Entities 0.1 | Required | Required |
+| Dragon Block Entities 0.1.1 | Required | Required |
 | JRMCore 1.3.51 | Required | Required |
 | Dragon Block C 1.4.85 | Required | Required |
 | JBRA Client 1.6.52 | Required | Omit |
@@ -39,7 +39,7 @@ lib/CustomNPC-Plus-1.11.1.jar
 lib/+unimixins-all-1.7.10-0.3.1.jar
 ```
 
-In the repository root, run `.\gradlew.bat build` in PowerShell or `./gradlew build` on Linux or macOS. Install `build/libs/dragonblockentities-0.1.jar`. The `-dev` and `-sources` files are for development.
+In the repository root, run `.\gradlew.bat build` in PowerShell or `./gradlew build` on Linux or macOS. Install `build/libs/dragonblockentities-0.1.1.jar`. The `-dev` and `-sources` files are for development.
 
 Gradle checks the public roster, geometry, textures and embedded animation runtime. To verify the checked-in animation banks with Node.js 22 or newer, run both commands.
 
