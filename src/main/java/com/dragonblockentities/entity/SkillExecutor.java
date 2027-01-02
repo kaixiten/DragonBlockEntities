@@ -293,6 +293,14 @@ public final class SkillExecutor {
             if (isBusy()) abort();
             return;
         }
+        // Stardust Burst needs room to spread. Voluntarily drop the channel
+        // before the next shot, without imposing the hit recovery animation.
+        if (burstSkill == SkillRegistry.KI_RAIN && lockedTarget != null
+                && mob.getDistanceSqToEntity(lockedTarget) < burstSkill.minRange * burstSkill.minRange) {
+            cancelCast();
+            decisionTimer = 0;
+            return;
+        }
         // Keep cooldowns, death, interruptions and target validation live even
         // while a fast-forwarded update is waiting for the next visible pose.
         if (!advanceCast && burstSkill == SkillRegistry.QUICK_SHOT) return;
@@ -340,8 +348,8 @@ public final class SkillExecutor {
         if (wolfFang != null && wolfFang.recovering()) return false;
         Skill active = castSkill != null ? castSkill : burstSkill;
         EntityLivingBase target = mob.getAttackTarget();
-        // Minimum range is a decision before committing. Closing the gap
-        // during a cast must not act like a successful interrupt.
+        // Range-based disengagement for Stardust Burst is handled separately.
+        // Closing in does not interrupt other committed attacks.
         return active == null || target != lockedTarget || target == null || !target.isEntityAlive()
                 || active == SkillRegistry.KI_RAIN && (!mob.isActionLocked()
                     || !active.animation.equals(mob.getCurrentAction()))

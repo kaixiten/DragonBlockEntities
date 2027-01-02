@@ -159,7 +159,7 @@ public final class KiRain {
             age++;
             boolean fired = false;
             // Preserve the old three volleys' total budget. A wide guard
-            // cannot spend it faster by intercepting every lane in a fan.
+            // cannot spend it faster by intercepting every ray in the cone.
             float perGroup = damage * (3F * HIT_TICKS / SkillRegistry.RAIN_FIRE);
             int first = (slot * LANES + VOLLEY_TICKS - 1) / VOLLEY_TICKS;
             int end = ((slot + 1) * LANES + VOLLEY_TICKS - 1) / VOLLEY_TICKS;
@@ -178,14 +178,14 @@ public final class KiRain {
         }
     }
 
-    /** Each volley keeps the centre and inner pair on the target area.
-     * The outer pairs alternate between two sets of straight directions. */
+    /** The centre and a close pair keep pressure on the target. Two more
+     * pairs span a circle perpendicular to the aim, even during a dive. */
     static final class Lane {
-        private static final double HALF_ANGLE = Math.toRadians(22);
-        private static final double[][] OFFSETS = {
-            {-1, -.56, -.12, 0, .12, .56, 1},
-            {-.79, -.32, -.075, 0, .075, .32, .79}
-        };
+        private static final double OUTER_SLOPE = Math.tan(Math.toRadians(22));
+        private static final double MIDDLE_SLOPE = Math.tan(Math.toRadians(14));
+        // Four spokes repeat every quarter turn. Offset new volleys by
+        // the golden angle within that quarter to fill the gaps evenly.
+        private static final double TURN = Math.PI * (3 - Math.sqrt(5)) / 4;
         final KiRain fan;
         final int ticks, target;
         private final double vx, vy, vz;
@@ -200,17 +200,20 @@ public final class KiRain {
                 double flat = Math.hypot(dx, dz);
                 double sx = flat > 1.e-6 ? dz/flat : 1, sz = flat > 1.e-6 ? -dx/flat : 0;
                 double ux = dy*sz/distance, uy = flat/distance, uz = -dy*sx/distance;
-                // A ground shot fans horizontally so low ceilings and the
-                // floor do not eat half the volley. As the caster rises,
-                // rotate the fan into the dive with some lateral separation.
-                double lane = OFFSETS[(pulse-1)&1][index];
-                double sweep = Math.min(HALF_ANGLE, .90*Math.atan2(flat, Math.abs(dy)));
-                boolean inner = Math.abs(index - LANES/2) == 1;
-                double spread = (inner ? Math.min(distance, 28) : distance)*Math.tan(sweep*lane);
-                double dive = Math.min(1, Math.abs(dy)/distance*1.95);
-                double cross = Math.sin(phase)*Math.min(distance*.047, inner ? .73 : .88);
-                double side = spread*(1-.68*dive) + dive*cross;
-                double up = spread*dive + (1-dive)*cross;
+                double azimuth = Math.toRadians(10) + (pulse-1)*TURN;
+                double radius;
+                if (Math.abs(index - LANES/2) == 1) {
+                    // Lanes 2,4 straddle the centre on the diagonal.
+                    azimuth += Math.PI/4;
+                    radius = Math.min(1.10, distance*.044);
+                    if (index > LANES/2) radius = -radius;
+                } else {
+                    // Lanes 0,1,5,6 form two perpendicular diameters.
+                    int spoke = index < LANES/2 ? index : index-3;
+                    azimuth += spoke * (Math.PI/2);
+                    radius = distance * ((pulse & 1) == 1 ? OUTER_SLOPE : MIDDLE_SLOPE);
+                }
+                double side = radius*Math.cos(azimuth), up = radius*Math.sin(azimuth);
                 dx += sx*side + ux*up;
                 dy += uy*up;
                 dz += sz*side + uz*up;
