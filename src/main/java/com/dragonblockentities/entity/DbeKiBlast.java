@@ -448,7 +448,8 @@ public class DbeKiBlast extends Entity implements IEntityAdditionalSpawnData {
                 KiImpulse.apply(hit.victim,direction,speed,speed*.24,false);
             }
         }
-        if (isRain()) DbeKiImpact.rain(worldObj, hit.point, Vec3.createVectorHelper(-motionX, -motionY, -motionZ), false);
+        if (isRain()) DbeKiImpact.rain(worldObj, hit.point, Vec3.createVectorHelper(-motionX, -motionY, -motionZ),
+                hit.victim != null && !repeated ? DbeKiImpact.RAIN_BODY : KiRain.BLUE);
         else DbeKiImpact.spawn(worldObj, hit.point, Math.max(.55F, visualSize() * (isSpirit() ? 1.65F : 1.15F)), outerRgb(),
                 isDisc() ? DbeKiImpact.CUT : barrage ? DbeKiImpact.VOLLEY
                         : isSpirit() || heavy ? DbeKiImpact.NOVA : DbeKiImpact.KI);

@@ -205,6 +205,7 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
     /** CN: 立即结束当前动作动画。 EN: Stop the current one-shot action immediately. */
     public void cancelAction() {
         if (timeSkip != null) timeSkip.end();
+        if (KiBarrier.remaining(this) > 0) barrier.release(combatHost == null ? this : combatHost);
         clearKiRelease();
         companion.rescue.stopFollowUp();
         footwork.clear();
@@ -1778,6 +1779,8 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
     private void tickActionClock(boolean advanceAction) {
         if (burstTicks > 0) EntitySync.writeBurst(dataWatcher, --burstTicks);
         if (advanceAction && actionTicks > 0) {
+            if (actionTicks == 1 && KiBarrier.remaining(this) > 0)
+                barrier.release(combatHost == null ? this : combatHost);
             actionTicks--;
             dataWatcher.updateObject(DW_ACTION, Integer.valueOf(actionTicks));
             if (actionTicks == 0) {

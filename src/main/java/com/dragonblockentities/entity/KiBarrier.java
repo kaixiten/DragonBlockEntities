@@ -168,10 +168,17 @@ public final class KiBarrier {
 
     // Called on the committed attack transition too, before a possible miss.
     void shatter(EntityLivingBase body) {
-        left = 0;
         readyAt = body.ticksExisted + COOLDOWN;
+        release(body);
+        body.worldObj.playSoundAtEntity(body, "dig.glass", .55F, .75F);
+    }
+
+    // Exit once, whether the guard expired, was broken, or yielded to a punch.
+    // The expanding shell is a visual effect with no collision or damage.
+    void release(EntityLivingBase body) {
+        if (capacity <= 0) return;
+        capacity = left = 0;
         DbeKiImpact.spawn(body.worldObj, center(body), (float)radius(body.height),
                 0xA8FF66, DbeKiImpact.BARRIER_BREAK);
-        body.worldObj.playSoundAtEntity(body, "dig.glass", .55F, .75F);
     }
 }

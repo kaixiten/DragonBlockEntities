@@ -44,7 +44,7 @@ final class DbeKiImpactRenderer extends Render {
                 return;
             }
             if (hit.kind() == DbeKiImpact.BARRIER_BREAK) {
-                BarrierFx.breakApart(hit.radius(), Math.min(1, (hit.ticksExisted + partial) / hit.duration()));
+                BarrierFx.release(hit.radius(), (hit.ticksExisted + partial) / hit.duration(), x, y, z);
                 return;
             }
             if (hit.kind() == DbeKiImpact.SKIP_FIELD || hit.kind() == DbeKiImpact.SKIP_TELL) {

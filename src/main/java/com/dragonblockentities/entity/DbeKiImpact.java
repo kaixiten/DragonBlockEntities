@@ -13,7 +13,7 @@ public final class DbeKiImpact extends Entity {
     public static final byte FISTS = 7, CUT = 8, VOLLEY = 9, NOVA = 10;
     public static final byte SKIP_TELL = 11, SKIP_FIELD = 12, BARRIER_BREAK = 13;
     public static final byte RAIN_CONTACT = 14;
-    public static final int RAIN_GUARD = 0x91FFA4, RAIN_GLINT = 0x81EAFF;
+    public static final int RAIN_GUARD = 0x91FFA4, RAIN_GLINT = 0x81EAFF, RAIN_BODY = 0xFFAD24;
 
     public DbeKiImpact(World world) {
         super(world);
@@ -30,14 +30,10 @@ public final class DbeKiImpact extends Entity {
         spawn(world, point, radius, rgb, style, 0, 0);
     }
 
-    static void rain(World world, Vec3 point, Vec3 normal, boolean shield) {
-        rain(world, point, normal, shield ? RAIN_GUARD : KiRain.BLUE);
-    }
-
     static void rain(World world, Vec3 point, Vec3 normal, int color) {
         float yaw = (float)Math.toDegrees(Math.atan2(normal.xCoord, normal.zCoord));
         float pitch = (float)-Math.toDegrees(Math.atan2(normal.yCoord, Math.hypot(normal.xCoord, normal.zCoord)));
-        float radius = color == RAIN_GUARD ? .97F : color == RAIN_GLINT ? .41F : .54F;
+        float radius = color == RAIN_GLINT ? .41F : color == RAIN_BODY ? .59F : .54F;
         spawn(world, point, radius, color, RAIN_CONTACT, yaw, pitch);
     }
 
@@ -138,6 +134,8 @@ public final class DbeKiImpact extends Entity {
     public byte kind() { return dataWatcher.getWatchableObjectByte(22); }
     public boolean terrainHit() { return kind() == WALL || kind() == FLOOR || kind() == ROCK; }
     public int duration() {
+        if (kind() == BARRIER_BREAK) return 14;
+        if (kind() == RAIN_CONTACT && (color() == RAIN_BODY || color() == RAIN_GUARD)) return 11;
         if (kind() == SKIP_TELL) return 6;
         if (kind() == SKIP_FIELD) return 12;
         if (kind() == FISTS) return radius() > 1 ? 8 : 6;

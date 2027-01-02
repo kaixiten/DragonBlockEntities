@@ -11,18 +11,23 @@ final class RainContactFx {
 
     static void draw(float yaw, float pitch, float radius, int color, int seed, float t) {
         if (t >= 1) return;
+        boolean guard = color == DbeKiImpact.RAIN_GUARD;
+        if (guard || color == DbeKiImpact.RAIN_BODY) {
+            if (guard && t < .55F) ripple(yaw, pitch, .97F, color, seed, t/.55F, true);
+            RainBurstFx.draw(yaw, pitch, radius, guard, seed, t);
+            return;
+        }
+        ripple(yaw, pitch, radius, color, seed, t, false);
+    }
+
+    private static void ripple(float yaw, float pitch, float radius, int color, int seed, float t, boolean guard) {
         float r=(color >> 16 & 255)/255F, g=(color >> 8 & 255)/255F, b=(color & 255)/255F;
         float fade=1-smooth(.12F,1,t);
-        boolean guard = color == DbeKiImpact.RAIN_GUARD;
         float hot=1-smooth(0,guard ? .76F : .58F,t);
-        if (guard) {
-            // A bright contact point and falling warm fragments distinguish
-            // a stopped ray from blue light passing in front of the shell.
-            KiLight.draw(0,0,0,radius*1.64F,.1F,.65F,1,.66F*hot);
-            KiLight.draw(0,0,0,radius*.84F,1,.95F,.63F,.96F*hot);
+        if (!guard) {
+            KiLight.draw(0,0,0,radius*(.64F+.33F*hot),r,g,b,.72F*hot);
+            KiLight.draw(0,0,0,radius*.42F*hot,.86F,1,1,hot);
         }
-        KiLight.draw(0,0,0,radius*(.64F+.33F*hot),r,g,b,.72F*hot);
-        KiLight.draw(0,0,0,radius*.42F*hot,.86F,1,1,hot);
         GL11.glPushMatrix();
         GL11.glRotatef(yaw,0,1,0);
         GL11.glRotatef(pitch,1,0,0);
