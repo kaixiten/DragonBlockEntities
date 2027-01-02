@@ -221,7 +221,7 @@ public final class NpcBrain {
     private State follow(EntityPlayer leader, double homeDistance) {
         if (mob.isActionLocked() || mob.skillExecutor().isWaveActive()) return State.IDLE;
         // A grounded companion in formation need not raycast just to rule out flight.
-        if (mob.hasFlightAbility() && (homeDistance > 12 * 12 || leader.posY > mob.posY + 2
+        if (mob.hasFlightAbility() && (homeDistance > 12 * 12 || leader.posY > mob.posY + 2 || mob.air.landing(leader)
                 || (!leader.onGround && !mob.onGround)) && mob.canEntityBeSeen(leader)) {
             return State.FOLLOW_AIR;
         }
@@ -250,7 +250,7 @@ public final class NpcBrain {
             return State.CHARGE;
         if (hiddenTicks == 0 && mob.pursuit.chasingRunner(target)
                 && mob.getDistanceToEntity(target) > DbeMobEntity.MELEE_ENTER_DISTANCE)
-            return mob.air.active() ? State.FLY : State.CHASE;
+            return pursuitMovement(target);
         if (target instanceof EntityPlayer && mob.duel.pursue((EntityPlayer)target)) return State.PURSUIT;
         if (target instanceof EntityPlayer && mob.duel.settleIntercept((EntityPlayer)target))
             return State.EVADE;
@@ -326,6 +326,10 @@ public final class NpcBrain {
         return false;
     }
 
+    private State pursuitMovement(EntityLivingBase target) {
+        return mob.air.active() || mob.air.landing(target) ? State.FLY : State.CHASE;
+    }
+
     private State visibleOpening(EntityLivingBase target, double dist) {
         if (mob.drive.tryRockSlam(target, dist)) return State.MELEE;
         if (mob.duel.waitingToRefill(dist)) return State.CHARGE;
@@ -341,20 +345,23 @@ public final class NpcBrain {
             // movement. Never stack it on top of a run or a previous dash step.
             if (!mob.air.active() && !mob.reaction.underBeam()
                     && mob.skillExecutor().tryRush(dist,target,false)) return State.DASH;
-            return mob.air.active() ? State.FLY : State.CHASE;
+            return pursuitMovement(target);
         }
         if (mob.skillExecutor().tryFlightPunch(target, dist)) return State.MELEE;
         if (dist >= 10) {
             // Do not stop to begin a long windup while a fast target opens the gap.
             if (mob.pursuit.speed(target) > .55 && !mob.duel.read.approaching()
                     && mob.mind.wantsPursuit() && !mob.mind.holdsBack())
-                return mob.air.active() ? State.FLY : State.CHASE;
+                return pursuitMovement(target);
             if (mob.ki.holdForCharge(target, dist)) {
                 mob.brakeForCharge(target);
                 return State.CHARGE;
             }
             if (mob.skillExecutor().liningUp(target, dist)) return State.RANGED;
         }
+        // Give a weak opponent room without handing a zero-gravity NPC to
+        // the ground navigator before its feet have reached the floor.
+        if (mob.air.landing(target)) return State.FLY;
         if (target instanceof EntityPlayer && mob.mind.holdsBack() && dist <= 16)
             return State.CHASE;
         if (mob.tryStepJab(target, dist)) return State.MELEE;

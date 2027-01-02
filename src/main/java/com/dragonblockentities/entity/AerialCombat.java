@@ -5,7 +5,7 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.MathHelper;
 
-/** Server-side flight against a player. The normal combat brain still decides when to attack. */
+/** Server-side flight and descent. The normal combat brain still decides when to attack. */
 final class AerialCombat {
     private final DbeMobEntity mob;
     private int tracked = -1, airborne, hidden;
@@ -16,10 +16,48 @@ final class AerialCombat {
     private double punchX, punchY, punchZ;
     private boolean kickFollowup;
     private static final double SPACING = 1.55;
+    private static final double DIVE_SPEED = 1.60, ACCELERATION = .24, BRAKE = .28;
+    private int descentTick = -2, descentTarget = -1;
+    private double previousHeight, destinationHeight;
 
     AerialCombat(DbeMobEntity mob) { this.mob = mob; }
 
     boolean active() { return flying && mob.hasFlightAbility(); }
+
+    private boolean descendingTo(EntityLivingBase target) {
+        return descentTick == mob.ticksExisted - 1 && descentTarget == target.getEntityId();
+    }
+
+    // A landing is still flight inside the twelve-block cruising cutoff.
+    // Switching to ground navigation there discards all downward speed and
+    // leaves a zero-gravity display host suspended above its opponent.
+    boolean landing(EntityLivingBase target) {
+        if (mob.onGround || mob.posY <= target.posY || mob.isRiding() || mob.isInWater()
+                || mob.posY - target.posY <= DbeMobEntity.MELEE_ENTER_DISTANCE && !descendingTo(target)
+                || !mob.canUseFlight()) return false;
+        // A horizontal packet can clear the player's ground flag. Match
+        // landCombatHost's support test without grounding a flying player.
+        return target.onGround || mob.combatHost != null && target instanceof EntityPlayer
+                && !playerFlying((EntityPlayer)target) && MovingTarget.grounded(target);
+    }
+
+    // Positive distances in blocks. Accelerate from the previous collision-
+    // resolved displacement, and reserve the steps needed for a smooth stop.
+    // Sample the falling destination separately so a launched enemy does not
+    // outrun us. Never descend past its current height.
+    double descend(EntityLivingBase target, double drop, double ordinary) {
+        boolean continuing = descendingTo(target);
+        if (drop <= 1.5 && !continuing) return ordinary;
+        double speed = continuing ? Math.max(0, previousHeight - mob.posY) : 0;
+        double falling = continuing ? Math.max(0, destinationHeight - target.posY) : 0;
+        double safe = .5 * (Math.sqrt(BRAKE * BRAKE + 8 * BRAKE * drop) - BRAKE);
+        double step = Math.min(DIVE_SPEED, Math.min(Math.max(.48, speed + ACCELERATION), safe + falling));
+        descentTick = mob.ticksExisted;
+        descentTarget = target.getEntityId();
+        previousHeight = mob.posY;
+        destinationHeight = target.posY;
+        return Math.min(drop, Math.max(ordinary, step));
+    }
 
     static boolean playerFlying(EntityPlayer p) {
         return !p.onGround && p.ridingEntity == null && !p.isInWater() && !p.isOnLadder()
@@ -243,7 +281,7 @@ final class AerialCombat {
         if (locked && !"recover".equals(action) && !"air_recover".equals(action) && !landingDash) return;
         boolean dropping = leadY < -.08 && dy < -.16;
         if (dy < 0 && (target.onGround || dropping) && (locked || dx * dx + dz * dz < 16)) {
-            double fall = Math.min(.96, .34 - dy * .30 - Math.min(0, leadY) * .65);
+            double fall = descend(target, -dy, Math.min(.96, .34 - dy * .30 - Math.min(0, leadY) * .65));
             boolean touch = target.onGround && -dy <= fall;
             mob.moveInFlight(0, touch ? dy - .01 : Math.max(dy, -fall), 0);
             if (mob.onGround) {
@@ -267,7 +305,8 @@ final class AerialCombat {
         }
         // A fighter giving the player space may still match their altitude.
         if (mob.mind.holdsBack()) {
-            if (Math.abs(dy) > .2) mob.moveInFlight(0, MathHelper.clamp_double(dy * .38, -.72, .72), 0);
+            if (Math.abs(dy) > .2) mob.moveInFlight(0, dy < 0
+                    ? -descend(target, -dy, Math.min(-dy * .38, .72)) : Math.min(dy * .38, .72), 0);
             else mob.duel.keepDistance(target);
             return;
         }
@@ -303,6 +342,7 @@ final class AerialCombat {
         double speed = MathHelper.clamp_double((flat - SPACING - read.brakingDistance()) * .27, -.23, .86);
         if (read.headOn()) speed = Math.min(.18, speed);
         double lift = MathHelper.clamp_double((dy + leadY * lead) * .38, -.72, .72);
+        if (lift < 0 && mob.posY > target.posY) lift = -descend(target, mob.posY - target.posY, -lift);
         // For low hovering players lift just clear of the floor.
         if (mob.onGround && airborne > 0 && lift >= 0) lift = Math.max(.12, lift);
         if (Math.abs(speed) + Math.abs(lift) > .012)

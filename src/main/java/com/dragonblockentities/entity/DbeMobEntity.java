@@ -1948,15 +1948,23 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
         boolean pursuing = !following && !strikeCommitted() && companion.rescue.followUp(target) != null;
         double speed = pursuing ? Math.min(.60, Math.max(0, (flat - 1.2) * .6))
                 : Math.min(.78, Math.max(0, (flat - (following ? .35 : 1.55)) * .14));
-        double lift = MathHelper.clamp_double((target.posY - posY + (!following && !closing && target.onGround ? 1 : 0)) * .32, -.48, .54);
+        boolean landing = !supporting && air.landing(target);
+        // During a reprieve match altitude only, as in AerialCombat.tick.
+        if (landing && !following && !closing && target instanceof EntityPlayer
+                && mind.holdsBack() && getDistanceSqToEntity(target) <= 16 * 16) speed = 0;
+        double dy = target.posY - posY + (!following && !closing && !landing && target.onGround ? 1 : 0);
         if(supporting) {
             speed=Math.min(.78,flat*.22);
-            lift=MathHelper.clamp_double((squad.y()-posY)*.32,-.48,.54);
+            dy=squad.y()-posY;
         }
+        double lift = MathHelper.clamp_double(dy * .32, -.48, .54);
+        if (dy < 0) lift = -air.descend(target, -dy, -lift);
+        if (landing && -dy <= .24) lift = dy - .01;
         motionX = motionZ = 0;
         motionY = 0;
         double ratio = speed / Math.max(flat, .001);
         moveInFlight(dx * ratio, lift, dz * ratio);
+        if (landing && onGround) motionY = -.08;
     }
 
     private void unstickFromBlocks() {
