@@ -1,6 +1,7 @@
 package com.dragonblockentities.client;
 
 import com.dragonblockentities.entity.DbeMobEntity;
+import com.dragonblockentities.entity.KiRain;
 import com.dragonblockentities.skill.SkillRegistry;
 import javax.vecmath.Vector4f;
 import org.lwjgl.opengl.GL11;
@@ -15,6 +16,11 @@ final class KiRainFx {
 
     private KiRainFx() {}
 
+    static float thrust(float tick) {
+        float age = tick - SkillRegistry.RAIN_WINDUP;
+        return smooth(-6, -1, age) * (1-smooth(SkillRegistry.RAIN_FIRE, SkillRegistry.RAIN_FIRE+10, age));
+    }
+
     static boolean releasing(DbeMobEntity mob) {
         return mob.releasedKiSkill() == SkillRegistry.KI_RAIN && mob.kiReleaseAge() >= 0
                 && mob.kiReleaseAge() < AFTERGLOW;
@@ -26,7 +32,7 @@ final class KiRainFx {
         if (lit <= 0 || age >= AFTERGLOW) return;
         float merge = smooth(15, 21, tick);
         float build = smooth(16, 36, tick);
-        float thrust = smooth(-6, -1, age);
+        float thrust = thrust(tick);
         float flash = smooth(-1.5F, .4F, age) * (1 - smooth(.4F, 4, age));
         float drain = 1 - smooth(SkillRegistry.RAIN_FIRE - 1, AFTERGLOW, age);
         // Both tips move with the rig. Blend to the authoritative muzzle over the
@@ -53,8 +59,8 @@ final class KiRainFx {
         GL11.glPushMatrix();
         GL11.glTranslatef(x,y,z);
         float squeeze = smooth(30, 36, tick) * (1 - thrust);
-        float radius = (.39F - .054F*squeeze + .115F*flash - .13F*held
-                + held*.016F*(float)Math.sin(age*1.57F)) * merge * drain;
+        float radius = (.39F - .054F*squeeze + .115F*flash - .065F*held
+                + held*.010F*(float)Math.cos(age*2*Math.PI/KiRain.VOLLEY_TICKS)) * merge * drain;
         if (age > -.5F) wave(age, flash, drain);
         // Use the same straight light shafts and white core as Kamehameha.
         GL11.glRotatef(yaw - 180,0,1,0);

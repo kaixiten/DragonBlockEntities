@@ -155,10 +155,15 @@ final class KiStream {
         double total = length();
         if (total < .14) return;
         float variation = (seed*73 & 255)/255F;
-        double length = Math.min(total, 4.1 + 3.5*variation);
-        double start = total-length;
+        // Follow the actual ray back to the palm while it unfolds. Only
+        // detach the tail once the next fan has cleared the caster.
+        double start = Math.max(0, total - (14 + 6*variation))*.68;
+        double length = total-start;
         float gain = smooth(.14F,1.13F,(float)total);
-        float width = radius*(.238F + .086F*variation);
+        // The distant strands should stay legible against the sky without
+        // merging into a white beam when seen from just behind the caster.
+        float distance = (float)Math.sqrt(eyeX*eyeX + eyeY*eyeY + eyeZ*eyeZ);
+        float width = radius*(.165F + .049F*variation + .073F*smooth(9,31,distance));
         double cap = Math.min(length*.26, .79);
         int last = 16;
         for (int i=0; i<=last; i++) {
@@ -166,11 +171,12 @@ final class KiStream {
             sample(i,1,s,width,1);
             Point p = rows[i];
             float u = (float)((s-start)/length);
-            float tail = smooth(0,.36F,u);
+            float tail = smooth(0,.15F,u);
+            if (start < 1) tail = Math.max(tail, .76F*(1-(float)start));
             float tip = (float)Math.min(1,(total-s)/cap);
             float front = 1 - smooth(.35F,1.7F,(float)(total-s));
-            p.radius *= (.06F+.94F*tail) * (.36F+.64F*u+.39F*front) * tip;
-            p.fade = gain*tail*(.68F+.32F*front);
+            p.radius *= (.06F+.94F*tail) * (.58F+.42F*u+.42F*front) * tip;
+            p.fade = gain*tail*(.57F+.43F*front);
         }
         for (int i=0; i<=last; i++) {
             Point p=rows[i];

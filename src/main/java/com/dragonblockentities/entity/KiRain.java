@@ -6,18 +6,56 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.util.Vec3;
 
-/** One contact ledger for seven consecutive rays. Multiple opponents may
- * be hit, but a large body or barrier never pays for overlapping lanes. */
+/** Two volleys share the old four-tick damage window. Each victim can
+ * take one hit in that window, even if every ray touches its barrier. */
 public final class KiRain {
-    // Palm convergence in the two-handed forward press, in body heights.
-    public static final float HEIGHT = .665F;
-    public static final float REACH = .552F;
+    // Rotate the palm source with the waist. The server and renderer use
+    // the same body-relative pivot and the same quantized pitch.
+    private static final float PIVOT = .48F, HEIGHT = .665F, REACH = .552F;
+    private static final int RISE_TICKS = 32;
     static final int BLUE = 0x199BFF;
     static final int LANES = 7;
-    private final int[] contacts = new int[LANES];
+    public static final int VOLLEY_TICKS = 2;
+    private static final int HIT_TICKS = 4;
+    private final int[] contacts = new int[LANES * (HIT_TICKS / VOLLEY_TICKS)];
     private int hits;
 
     private KiRain() {}
+
+    public static float height(float degrees) {
+        double a = Math.toRadians(degrees);
+        return PIVOT + (float)((HEIGHT-PIVOT)*Math.cos(a) + REACH*Math.sin(a));
+    }
+
+    public static float reach(float degrees) {
+        double a = Math.toRadians(degrees);
+        return (float)(REACH*Math.cos(a) - (HEIGHT-PIVOT)*Math.sin(a));
+    }
+
+    static void angle(DbeMobEntity mob, Vec3 aim) {
+        double flat = Math.hypot(aim.xCoord-mob.posX, aim.zCoord-mob.posZ);
+        double y = aim.yCoord-mob.posY-PIVOT*mob.height;
+        double pitch = Math.atan2(y, Math.max(1,flat))
+                - Math.asin(Math.min(1, (HEIGHT-PIVOT)*mob.height/Math.max(1,Math.hypot(flat,y))));
+        mob.setPressPose(Math.max(-64, Math.min(56, Math.toDegrees(pitch))), 0);
+    }
+
+    // Fix the ascent once. Leave two blocks of the cast's range allowance
+    // for target movement. Normal flight collision handles low ceilings.
+    static double rise(DbeMobEntity mob, EntityLivingBase target) {
+        if (target == null || !mob.hasFlightAbility() || mob.isRiding()) return 0;
+        double flat = Math.hypot(target.posX-mob.posX, target.posZ-mob.posZ);
+        double range = SkillRegistry.KI_RAIN.maxRange + SkillExecutor.CAST_LEEWAY - 2;
+        double height = Math.min(flat*.86, Math.sqrt(Math.max(0, range*range - flat*flat)));
+        double altitude = Math.min(target.posY+height, mob.worldObj.getActualHeight()-mob.height);
+        return Math.max(0, Math.min(altitude-mob.posY, 19.5));
+    }
+
+    static double step(double rise, int elapsed) {
+        if (elapsed < 0 || elapsed >= RISE_TICKS) return 0;
+        double a = elapsed/(double)RISE_TICKS, b = (elapsed+1)/(double)RISE_TICKS;
+        return rise * (b*b*(3-2*b) - a*a*(3-2*a));
+    }
 
     public static float poseTick(DbeMobEntity mob, float partial) {
         int age = mob.kiReleaseAge();
@@ -61,11 +99,9 @@ public final class KiRain {
         return true;
     }
 
-    /** Keep the palm source lit for the whole cast. Seven lanes arrive
-     * over four consecutive ticks instead of all appearing on one frame. */
+    /** Aim and fire every tick without restarting the palm animation. */
     static final class Channel {
-        private static final int GROUP_TICKS = 4;
-        private static final int[] ORDER = {3, 0, 6, 2, 1, 5, 4};
+        private static final int[] ORDER = {3, 0, 2, 5, 1, 4, 6};
         private final Vec3 aim;
         private KiRain group;
         private int age;
@@ -106,9 +142,10 @@ public final class KiRain {
             EntityLivingBase owner = mob.combatHost == null ? mob : mob.combatHost;
             double angle = Math.toRadians(mob.renderYawOffset);
             double forwardX = -Math.sin(angle), forwardZ = Math.cos(angle);
-            double reach = mob.height * REACH;
+            angle(mob, aim);
+            double reach = mob.height * reach(mob.pressPitch());
             double x = mob.posX + reach * forwardX;
-            double y = mob.posY + mob.height * HEIGHT;
+            double y = mob.posY + mob.height * height(mob.pressPitch());
             double z = mob.posZ + reach * forwardZ;
             Vec3 origin = Vec3.createVectorHelper(x, y, z);
             // A dash behind the caster can move the aim point through his palms.
@@ -116,15 +153,17 @@ public final class KiRain {
             double range = Math.max(reach + 1, Math.hypot(aim.xCoord - mob.posX, aim.zCoord - mob.posZ));
             Vec3 endpoint = Vec3.createVectorHelper(mob.posX + forwardX*range, aim.yCoord, mob.posZ + forwardZ*range);
             if (!Double.isFinite(endpoint.distanceTo(origin))) return false;
-            int slot = age % GROUP_TICKS;
-            int pulse = age / GROUP_TICKS + 1;
-            if (slot == 0) group = new KiRain();
+            int slot = age % VOLLEY_TICKS;
+            int pulse = age / VOLLEY_TICKS + 1;
+            if (age % HIT_TICKS == 0) group = new KiRain();
             age++;
             boolean fired = false;
             // Preserve the old three volleys' total budget. A wide guard
             // cannot spend it faster by intercepting every lane in a fan.
-            float perGroup = damage * (3F * GROUP_TICKS / SkillRegistry.RAIN_FIRE);
-            for (int i = 2*slot; i < Math.min(2*slot + 2, LANES); i++) {
+            float perGroup = damage * (3F * HIT_TICKS / SkillRegistry.RAIN_FIRE);
+            int first = (slot * LANES + VOLLEY_TICKS - 1) / VOLLEY_TICKS;
+            int end = ((slot + 1) * LANES + VOLLEY_TICKS - 1) / VOLLEY_TICKS;
+            for (int i = first; i < end; i++) {
                 DbeKiBlast bolt = new DbeKiBlast(mob.worldObj);
                 bolt.setup(owner, target, x, y, z, skill.orbSize, BLUE, 0xFFFFFF, perGroup, skill.orbSpeed,
                         .14F, false, 0, 0, endpoint);
@@ -139,10 +178,14 @@ public final class KiRain {
         }
     }
 
-    /** Seven independent straight shots. The center is aimed at the opponent.
-     * Six outer shots land around it in the plane perpendicular to the shot.
-     * Spread is fixed before launch. There is no lift or mid-flight steering. */
+    /** Each volley keeps the centre and inner pair on the target area.
+     * The outer pairs alternate between two sets of straight directions. */
     static final class Lane {
+        private static final double HALF_ANGLE = Math.toRadians(22);
+        private static final double[][] OFFSETS = {
+            {-1, -.56, -.12, 0, .12, .56, 1},
+            {-.79, -.32, -.075, 0, .075, .32, .79}
+        };
         final KiRain fan;
         final int ticks, target;
         private final double vx, vy, vz;
@@ -157,10 +200,17 @@ public final class KiRain {
                 double flat = Math.hypot(dx, dz);
                 double sx = flat > 1.e-6 ? dz/flat : 1, sz = flat > 1.e-6 ? -dx/flat : 0;
                 double ux = dy*sz/distance, uy = flat/distance, uz = -dy*sx/distance;
-                int outer = index < LANES/2 ? index : index-1;
-                double angle = outer*(Math.PI/3) + pulse*2.399963;
-                double spread = Math.min(1.31, distance*.069)*(.855 + .145*Math.cos(phase));
-                double side = spread*Math.cos(angle), up = spread*.78*Math.sin(angle);
+                // A ground shot fans horizontally so low ceilings and the
+                // floor do not eat half the volley. As the caster rises,
+                // rotate the fan into the dive with some lateral separation.
+                double lane = OFFSETS[(pulse-1)&1][index];
+                double sweep = Math.min(HALF_ANGLE, .90*Math.atan2(flat, Math.abs(dy)));
+                boolean inner = Math.abs(index - LANES/2) == 1;
+                double spread = (inner ? Math.min(distance, 28) : distance)*Math.tan(sweep*lane);
+                double dive = Math.min(1, Math.abs(dy)/distance*1.95);
+                double cross = Math.sin(phase)*Math.min(distance*.047, inner ? .73 : .88);
+                double side = spread*(1-.68*dive) + dive*cross;
+                double up = spread*dive + (1-dive)*cross;
                 dx += sx*side + ux*up;
                 dy += uy*up;
                 dz += sz*side + uz*up;

@@ -2,6 +2,7 @@ package com.dragonblockentities.client;
 
 import com.dragonblockentities.entity.DbeMobEntity;
 import com.dragonblockentities.entity.KiBarrier;
+import com.dragonblockentities.entity.KiRain;
 import com.dragonblockentities.entity.SelectedRoster;
 import com.dragonblockentities.entity.MeleeBank;
 import com.dragonblockentities.lib.ModVars;
@@ -154,6 +155,16 @@ public class DbeGeoModel<T extends DbeMobEntity> extends AnimatedTickingGeoModel
 
         IBone head = getAnimationProcessor().getBone(rig.head);
         String action = entity.isActionLocked() ? entity.getCurrentAction() : null;
+        if ("ki_rain".equals(action)) {
+            float time = KiRain.poseTick(entity, (float)event.getPartialTick());
+            float lean = (float)Math.toRadians(entity.pressPitch()) * KiRainFx.thrust(time);
+            tilt("waist", lean);
+            if (entity.flyingPose()) {
+                tilt(rig.legLeft, lean*.85F);
+                tilt(rig.legRight, lean*.85F);
+            }
+            return;
+        }
         if (action != null && action.startsWith("ki_press_")) {
             if (!"ki_press_throw".equals(action)) {
                 // Only the actual struggle moves the held pose. The palm stays
@@ -197,7 +208,7 @@ public class DbeGeoModel<T extends DbeMobEntity> extends AnimatedTickingGeoModel
             return;
         }
         // These full-body clips own the gaze and legs while changing direction.
-        if (KiBarrier.ACTION.equals(action) || "ki_rain".equals(action) || "wolf_fang".equals(action) || "time_skip".equals(action) || entity.holdingPunchPose() || entity.performingPair() || "hammer_throw".equals(action) || "hammer_catch".equals(action) || "guard".equals(action) || "guard_hit".equals(action)
+        if (KiBarrier.ACTION.equals(action) || "wolf_fang".equals(action) || "time_skip".equals(action) || entity.holdingPunchPose() || entity.performingPair() || "hammer_throw".equals(action) || "hammer_catch".equals(action) || "guard".equals(action) || "guard_hit".equals(action)
                 || "air_slip_up".equals(action) || "air_slip_down".equals(action)
                 || "air_recover".equals(action) || "hit_floor".equals(action)
                 || "lift_dash".equals(action) || "air_hammer".equals(action)

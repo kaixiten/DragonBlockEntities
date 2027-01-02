@@ -1811,6 +1811,15 @@ public abstract class DbeMobEntity extends EntityDBC implements IAnimatable, IAn
             motionY = fallDistance = 0;
             return;
         }
+        if (skills.currentCast() == SkillRegistry.KI_RAIN && target != null
+                && !reaction.occupied() && !reaction.holdingGround() && scriptedTicks == 0) {
+            if (air.active()) air.tick(target);
+            double step = skills.rainStep();
+            if (step > 0) moveInFlight(0, step, 0);
+            if (!onGround) airHoverTicks = 2;
+            motionY = fallDistance = 0;
+            return;
+        }
         if (spiritRecovery > 0) {
             // Hand control back immediately on an interruption or active pursuit.
             if (onGround || isCasting() || scriptedTicks > 0 || reaction.occupied()

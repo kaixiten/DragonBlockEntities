@@ -60,13 +60,16 @@ public final class SkillExecutor {
     /** Cancel a windup or burst when its original target becomes invalid. */
     private EntityLivingBase lockedTarget;
     private Vec3 aim;
+    static final int CAST_LEEWAY = 8;
     private KiRain.Channel rain;
+    private double rainRise;
     private boolean playerMove, warningVolley, meleeStartup;
     private boolean knee, closingHook;
     private String ender;
     private int enderTell;
 
     boolean aimCommitted() { return isBusy() && aim != null; }
+    double rainStep() { return KiRain.step(rainRise, SkillRegistry.RAIN_WINDUP - castTimer); }
     boolean inPlayerCombo() { return playerMove && burstSkill == SkillRegistry.MELEE_COMBO && isBusy(); }
     boolean castingMelee() {
         return castSkill != null && castSkill.category == SkillCategory.MELEE
@@ -344,7 +347,7 @@ public final class SkillExecutor {
                     || !active.animation.equals(mob.getCurrentAction()))
                 || active == SkillRegistry.SPIRIT_BOMB && !SpiritBomb.canCast(mob, target)
                 || (!CombatRules.canHit(mob, target))
-                || mob.getDistanceToEntity(target) > active.maxRange + 8 || !mob.canEntityBeSeen(target);
+                || mob.getDistanceToEntity(target) > active.maxRange + CAST_LEEWAY || !mob.canEntityBeSeen(target);
     }
 
     private void tickKaioken() {
@@ -371,6 +374,7 @@ public final class SkillExecutor {
         // Keep the telegraph for heavy shots. A barrage aims at each hand release.
         if ((playerMove || castSkill == SkillRegistry.KI_RAIN) && aim == null && castSkill.lockAim(castTimer))
             aim = Vec3.createVectorHelper(lockedTarget.posX, lockedTarget.posY + lockedTarget.height * .6, lockedTarget.posZ);
+        if (castSkill == SkillRegistry.KI_RAIN && aim != null) KiRain.angle(mob, aim);
     }
 
     private void tickWindup() {
@@ -701,6 +705,7 @@ public final class SkillExecutor {
             cancelCast();
             return;
         }
+        if (skill == SkillRegistry.KI_RAIN) rainRise = KiRain.rise(mob, lockedTarget);
         if (skill.category == SkillCategory.MELEE && lockedTarget != null) {
             if (skill == SkillRegistry.WOLF_FANG) wolfFang = new WolfFang();
             else mob.commitStrike(lockedTarget);
